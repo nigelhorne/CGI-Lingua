@@ -156,6 +156,7 @@ WriteMakefile(
 				prereqs => { runtime => { recommends => { 'CGI::Info' => 1.14 } } },	# 1.14: lang() via AUTOLOAD
 			},
 		}, resources => {
+			homepage => 'https://metacpan.org/pod/CGI::Lingua',
 			repository => {
 				type => 'git',
 				url => 'https://github.com/nigelhorne/CGI-Lingua.git',
