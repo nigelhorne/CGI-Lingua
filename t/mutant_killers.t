@@ -265,14 +265,8 @@ subtest '_find_language: 3-char code does NOT resolve via length==2 path (NUM_BO
 };
 
 subtest '_find_language: sublanguage with numeric region returns 0 and falls to 490 block (COND_INV_491_4, COND_INV_494_4, COND_INV_495_5)' => sub {
-	# 'en-029' has a numeric variety; _resolve_sublanguage_match cannot set
-	# _sublanguage for numeric variety codes (they fail [a-z]{2,3} check) and
-	# returns 0 at line 805. Control falls to lines 490-499.  _slanguage is
-	# 'English' (set by _get_closest inside _resolve_sublanguage_match via
-	# _rlanguage=_code2language('en')); _rlanguage is also 'English' (not 'Unknown'),
-	# so line 491 is skipped but 494 fires and 499 returns.
-	# Mutant at 494 (unless): returns without the early-exit, causing further
-	# IP-based detection to run and potentially overwrite _rlanguage.
+	# 'en-029' when only 'en' is supported: the base language serves it, and
+	# no variant is set.
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-029');
 	delete local $ENV{REMOTE_ADDR};
 	my $l = _obj([$LANG_EN]);
@@ -459,15 +453,13 @@ subtest '_resolve_sublanguage_match: cache write skipped on second call (COND_IN
 };
 
 subtest '_resolve_sublanguage_match: return 0 at 805 when sublanguage not resolved (BOOL_NEGATE_805_2)' => sub {
-	# Numeric variety 'en-029': variety '02' fails /[a-z]{2,3}/ → loop skipped →
-	# _sublanguage not set → return 0 at 805. _find_language then falls to IP path.
-	# Mutant (negate 805): returns 1 → _find_language stops immediately → language
-	# set from rlanguage only, even though sublanguage was not resolved.
+	# 'en-029' with 'en-gb' and 'en' supported: 'en' is chosen, never the
+	# other variant.
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-029');
 	delete local $ENV{REMOTE_ADDR};
 	my $l = _obj([$LANG_EN_GB, $LANG_EN]);
 	ok(defined($l->language()), 'en-029 produces defined language (BOOL_NEGATE_805)');
-	is($l->sublanguage(), undef, 'sublanguage undef for numeric region code');
+	is($l->sublanguage(), undef, 'sublanguage undef for a region we do not have');
 };
 
 subtest '_resolve_sublanguage_match: variety uk normalised to gb (COND_INV_706_5)' => sub {

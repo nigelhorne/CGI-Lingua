@@ -782,6 +782,46 @@ my $l = CGI::Lingua->new(supported => ['en-gb']);
 print $l->sublanguage_code_alpha2();   # "gb"
 ```
 
+### Sublanguage\_Code
+
+Returns the region code of the variant of the chosen language, in lower case:
+a two-letter country code (`'gb'`), a three-digit UN M.49 area (`'419'`,
+Latin America and the Caribbean, as in `es-419`), or a three-letter country
+code (`'arg'`) if that is how your `supported` list spells it.
+
+It differs from ["sublanguage\_code\_alpha2"](#sublanguage_code_alpha2) only for the three-character
+codes, for which that method returns `undef`.
+
+Returns `undef` when there is no variant.
+
+#### Api Specification
+
+##### Input
+
+```
+{}
+```
+
+##### Output
+
+```perl
+{
+    type     => 'string',
+    min      => 2,
+    max      => 3,
+    optional => 1,
+}
+```
+
+#### Example
+
+```perl
+local $ENV{HTTP_ACCEPT_LANGUAGE} = 'es-419';
+my $l = CGI::Lingua->new(supported => ['es-419']);
+print $l->sublanguage_code(), "\n"; # 419
+print $l->sublanguage(), "\n";      # Latin America and the Caribbean
+```
+
 ### Requested\_Language
 
 Returns, in English, the language that the visitor asked for,
@@ -1785,11 +1825,10 @@ installations can, with `local`:
     [Object::Configure](https://metacpan.org/pod/Object%3A%3AConfigure) replaces it with a [Log::Abstraction](https://metacpan.org/pod/Log%3A%3AAbstraction) object.  An object
     that is missing one of the three methods is rejected by ["new"](#new).
 
-- **es-419 sublanguage returns undef**
+- **Regions are matched by name, not by what they contain**
 
-    Three-part regional codes such as `es-419` (Latin American Spanish) do not
-    resolve to a `sublanguage()` value because ISO 3166-1 does not define '419'.
-    This is a known limitation of the Locale::Object layer.
+    `es-419` in `supported` is chosen for a visitor who asks for `es-419`, but
+    not for one who asks for `es-AR`, although Argentina is in Latin America.
 
 - **Whois lookups are slow and unreliable**
 
@@ -1834,10 +1873,6 @@ installations can, with `local`:
 Nigel Horne, `<njh at nigelhorne.com>`
 
 ## Bugs
-
-If `HTTP_ACCEPT_LANGUAGE` contains a sub-tag with a 3-digit UN M.49 region
-code (e.g. `es-419` for Latin American Spanish), `sublanguage()` returns
-`undef` because ISO 3166-1 does not define numeric codes.
 
 Uses [I18N::AcceptLanguage](https://metacpan.org/pod/I18N%3A%3AAcceptLanguage) to find the highest priority accepted language.
 This means that if you support languages at a lower priority, it may be missed.
@@ -2033,6 +2068,19 @@ CodeAlpha2 ≙ LanguageCodeAlpha2
 │ result! : CC2 ∪ {⊥}
 ├───────────────────────────────────────────────────────────────
 │ result! = subcode2'
+└───────────────────────────────────────────────────────────────
+```
+
+### Sublanguage\_Code
+
+```
+┌─ SublanguageCode ─────────────────────────────────────────────
+│ EnsureResolved
+│ result! : (CC2 ∪ CC3 ∪ M49) ∪ {⊥}
+├───────────────────────────────────────────────────────────────
+│ result! = variety'
+│ -- the region of the matched tag; subcode2' = variety' when it
+│ -- has two letters, and ⊥ otherwise
 └───────────────────────────────────────────────────────────────
 ```
 

@@ -1700,15 +1700,23 @@ subtest '_resolve_match: dispatches on the shape of the matched code' => sub {
 	_reset_mocks();
 };
 
-subtest '_resolve_match: malformed codes resolve to nothing' => sub {
-	# A three-letter or numeric region (es-419, en-gbx) has no ISO 3166-1
-	# alpha-2 variety; neither helper may be called with a bad split.
+subtest '_resolve_match: numeric and three-letter regions' => sub {
 	my $l = _basic_obj();
-	my $called = 0;
-	Test::Mockingbird::mock('CGI::Lingua', '_resolve_sublanguage_match', sub { $called++; 1 });
-	is($l->_resolve_match($_, undef, $_), 0, "$_ returns 0") for qw(en-gbx es-419);
-	is($called, 0, 'sublanguage helper never called');
+	my @split;
+	Test::Mockingbird::mock('CGI::Lingua', '_resolve_sublanguage_match', sub { push @split, "$_[2]|$_[3]"; 1 });
+	is($l->_resolve_match($_, undef, $_), 1, "$_ is a regional entry") for qw(es-419 en-gbr zh-Hant-TW);
+	is_deeply(\@split, [ 'es|419', 'en|gbr', 'zh-Hant|TW' ], 'language and region');
+	is($l->_resolve_match($_, undef, $_), 0, "$_ returns 0") for qw(zh-Hant en-abcd);
+	is(scalar(@split), 3, 'sublanguage helper not called for a script or junk');
 	_reset_mocks();
+};
+
+subtest '_region_name: every kind of region code' => sub {
+	my $l = _basic_obj();
+	is($l->_region_name('419'), 'Latin America and the Caribbean', 'UN M.49 area');
+	is($l->_region_name('GB'), 'United Kingdom', 'alpha-2');
+	is($l->_region_name('arg'), 'Argentina', 'alpha-3');
+	ok(!defined($l->_region_name($_)), ($_ // 'undef') . ' is not known') for(undef, '999', 'zzz');
 };
 
 # -- _resolve_base_match --------------------------------------------------------

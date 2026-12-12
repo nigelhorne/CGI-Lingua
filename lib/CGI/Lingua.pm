@@ -27,8 +27,6 @@ our $VERSION = '0.89';
 #	plus bcp47() / lang_attribute() for the HTML lang attribute.
 # TODO: Number, currency and date formatting helpers from the negotiated
 #	locale (CLDR via Locale::CLDR, optional).
-# TODO: Proper 3-letter and UN M.49 regions (es-419, en-029); these are the
-#	remaining TODO tests (t/es_419.t, t/en_029.t).
 #
 # Technical debt
 # TODO: Split this file into ::Negotiate, ::Geo (one class per provider) and
@@ -68,6 +66,46 @@ Readonly my $NAME_RE      => qr/^[A-Za-z][A-Za-z0-9 ,.:'()\[\]\-]{0,99}\z/a;	# "
 Readonly my $NAME_CODE_RE => qr/^[A-Za-z][A-Za-z0-9 ,.'()\[\]\-]{0,99}=[a-z]{2,3}\z/a;
 Readonly my $LANG_CODE_RE => qr/^[a-z]{2,3}\z/a;
 Readonly my $COUNTRY_RE   => qr/^(?:[a-z]{2}|Unknown)\z/a;
+
+# The region of a language tag: ISO 3166-1 alpha-2 ("gb"), a UN M.49 area
+# ("419"), or an alpha-3 country code ("arg", which BCP 47 does not use but
+# some programs send)
+Readonly my $REGION_CODE_RE => qr/^(?:[a-z]{2,3}|[0-9]{3})\z/a;
+
+# The UN M.49 areas that the IANA language subtag registry lists as regions
+Readonly my %M49_REGIONS => (
+	'001' => 'World',
+	'002' => 'Africa',
+	'003' => 'North America',
+	'005' => 'South America',
+	'009' => 'Oceania',
+	'011' => 'Western Africa',
+	'013' => 'Central America',
+	'014' => 'Eastern Africa',
+	'015' => 'Northern Africa',
+	'017' => 'Middle Africa',
+	'018' => 'Southern Africa',
+	'019' => 'Americas',
+	'021' => 'Northern America',
+	'029' => 'Caribbean',
+	'030' => 'Eastern Asia',
+	'034' => 'Southern Asia',
+	'035' => 'South-eastern Asia',
+	'039' => 'Southern Europe',
+	'053' => 'Australia and New Zealand',
+	'054' => 'Melanesia',
+	'057' => 'Micronesia',
+	'061' => 'Polynesia',
+	'142' => 'Asia',
+	'143' => 'Central Asia',
+	'145' => 'Western Asia',
+	'150' => 'Europe',
+	'151' => 'Eastern Europe',
+	'154' => 'Northern Europe',
+	'155' => 'Western Europe',
+	'202' => 'Sub-Saharan Africa',
+	'419' => 'Latin America and the Caribbean',
+);
 
 # A language list from HTTP_ACCEPT_LANGUAGE or a lang= parameter: the RFC 7231
 # characters plus "*", spaces and tabs (never CR or LF), at most
@@ -201,6 +239,7 @@ Readonly my %RESTORABLE => (
 	_sublanguage             => $NAME_RE,
 	_slanguage_code_alpha2   => $LANG_CODE_RE,
 	_sublanguage_code_alpha2 => $LANG_CODE_RE,
+	_sublanguage_code        => $REGION_CODE_RE,
 	_country                 => $COUNTRY_RE,
 );
 
@@ -931,7 +970,8 @@ sub new
 					# cached language choice may be stale: work it out again
 					if(_info_lang($info)) {
 						delete @{$self}{qw(_slanguage _rlanguage _sublanguage
-							_slanguage_code_alpha2 _sublanguage_code_alpha2)};
+							_slanguage_code_alpha2 _sublanguage_code_alpha2
+							_sublanguage_code)};
 					}
 				}
 			}
@@ -1553,6 +1593,49 @@ sub sublanguage_code_alpha2 {
 	return $self->{_sublanguage_code_alpha2};
 }
 
+=head2 sublanguage_code
+
+Returns the region code of the variant of the chosen language, in lower case:
+a two-letter country code (C<'gb'>), a three-digit UN M.49 area (C<'419'>,
+Latin America and the Caribbean, as in C<es-419>), or a three-letter country
+code (C<'arg'>) if that is how your C<supported> list spells it.
+
+It differs from L</sublanguage_code_alpha2> only for the three-character
+codes, for which that method returns C<undef>.
+
+Returns C<undef> when there is no variant.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {}
+
+=head4 Output
+
+    {
+        type     => 'string',
+        min      => 2,
+        max      => 3,
+        optional => 1,
+    }
+
+=head3 EXAMPLE
+
+    local $ENV{HTTP_ACCEPT_LANGUAGE} = 'es-419';
+    my $l = CGI::Lingua->new(supported => ['es-419']);
+    print $l->sublanguage_code(), "\n";	# 419
+    print $l->sublanguage(), "\n";	# Latin America and the Caribbean
+
+=cut
+
+sub sublanguage_code {
+	my $self = $_[0];
+
+	$self->_find_language() unless $self->{_slanguage};
+	return $self->{_sublanguage_code} // $self->{_sublanguage_code_alpha2};
+}
+
 =head2 requested_language
 
 Returns, in English, the language that the visitor asked for,
@@ -1769,7 +1852,7 @@ sub content_language
 
 	my $code = $self->language_code_alpha2();
 	return undef unless($code);
-	my $region = $self->sublanguage_code_alpha2();
+	my $region = $self->sublanguage_code();
 	return $region ? "$code-" . uc($region) : $code;
 }
 
@@ -1928,7 +2011,7 @@ sub _find_language
 		# Last-chance: 2-char or xx-xx header where we have no match
 		if(
 			((!$self->{_rlanguage}) || ($self->{_rlanguage} eq 'Unknown'))
-			&& ((length($http_accept_language) == 2) || ($http_accept_language =~ /^..-..$/))
+			&& ((length($http_accept_language) == 2) || ($http_accept_language =~ /^..-(?:..|[0-9]{3})$/))
 		) {
 			$self->{_rlanguage} = $self->_code2language($http_accept_language) || 'Unknown';
 		}
@@ -2064,8 +2147,10 @@ sub _scan_sublanguage_pairs
 	$self->_debug(__PACKAGE__, ': ', __LINE__, ': scan q-sorted tokens for xx-yy pairs');
 	for my $entry (@{$sorted}) {
 		my ($tag) = @{$entry};
-		next unless $tag =~ /^(..)-(..)$/;
+		next unless $tag =~ /^(..)-(..|[0-9]{3}|[A-Za-z]{3})$/;
 		my ($base, $sub) = ($1, $2);
+		# Three letters may be something else, such as "zh-yue"
+		next if(($sub =~ /^[A-Za-z]{3}\z/) && !defined($self->_region_name($sub)));
 		$self->_debug(__PACKAGE__, ': ', __LINE__, ": see if $base is supported");
 		if($i18n->accepts($base, $self->{_supported})) {
 			$self->_debug("Fallback to $base as sublanguage $sub is not supported");
@@ -2115,7 +2200,7 @@ sub _resolve_match
 	if($l !~ /^..-../) {
 		# Base-language match (e.g. 'en') -- no sublanguage component
 		return $self->_resolve_base_match($l, $requested_sublanguage, $http_accept_language);
-	} elsif($l =~ /(.+)-(..)$/) {
+	} elsif($l =~ /(.+)-(..|[0-9]{3}|[A-Za-z]{3})$/) {
 		# Sublanguage match (e.g. 'en-gb') -- resolve both language and variant
 		return $self->_resolve_sublanguage_match($l, $1, $2, $http_accept_language);
 	}
@@ -2146,22 +2231,16 @@ sub _resolve_base_match
 		$self->_debug($1);
 		$sl = $self->_code2country($1);
 		$requested_sublanguage //= $1;
-	} elsif($header =~ /..-([a-z]{2,3})$/i) {
-		if($_locale_object_db_ok // 1) {
-			eval { $sl = Locale::Object::Country->new(code_alpha3 => $1) };
-			if($@) {
-				$_locale_object_db_ok = 0 if $@ =~ /database was not in/;
-				$self->_info($@);
-			} else {
-				$_locale_object_db_ok = 1;
-			}
-		}
+	} elsif($header =~ /..-([0-9]{3}|[a-z]{3})$/i) {
+		my $region = $1;
+		$requested_sublanguage //= $region
+			if(($region =~ /^[0-9]/) || defined($self->_region_name($region)));
 	}
 
 	if($sl) {
 		$self->{_rlanguage} .= ' (' . $sl->name() . ')';
 	} elsif($requested_sublanguage) {
-		if(my $c = $self->_code2countryname($requested_sublanguage)) {
+		if(my $c = $self->_region_name($requested_sublanguage)) {
 			$self->{_rlanguage} .= " ($c)";
 		} else {
 			$self->{_rlanguage} .= " (Unknown: $requested_sublanguage)";
@@ -2199,20 +2278,23 @@ sub _resolve_sublanguage_match
 	return 0 unless $accepts;
 
 	$self->_debug("http_accept_language = $header");
-	$l =~ /(..)-(..)/;
-	$variety = lc($2);
+	$l =~ /-([A-Za-z0-9]{2,3})\z/;
+	$variety = lc($1);
 
-	# Skip numeric/region codes like en-029
-	if(($variety =~ /[a-z]{2,3}/) && !defined($self->{_sublanguage})) {
+	if(!defined($self->{_sublanguage})) {
 		$self->_get_closest($alpha2, $alpha2);
 		$self->_debug("Find the country code for $variety");
 
 		my ($from_cache, $language_name, $db_error);
-		if($self->{_cache}) {
+		my $is_alpha2 = (length($variety) == 2);
+		if($self->{_cache} && $is_alpha2) {
 			$from_cache = $self->_cache_get_valid($CACHE_NS . "variety:$variety", $NAME_CODE_RE);
 		}
 
-		if(defined($from_cache)) {
+		if(!$is_alpha2) {
+			# "419" or "arg": not in Locale::Object's two-letter table
+			$language_name = $self->_region_name($variety);
+		} elsif(defined($from_cache)) {
 			$self->_debug("$variety is in cache as $from_cache");
 			# Cache stores "countryname=langcode" (e.g. "United Kingdom=en").
 			# Splitting on = gives the country name as the first field.
@@ -2260,7 +2342,7 @@ sub _resolve_sublanguage_match
 		} else {
 			$self->{_sublanguage} = $language_name;
 			$self->_debug('variety name ', $self->{_sublanguage});
-			if($self->{_cache} && !defined($from_cache)) {
+			if($self->{_cache} && $is_alpha2 && !defined($from_cache)) {
 				# Store "countryname=langcode" so future cache hits return the country
 				# name in the first field.  Previously this stored the language name
 				# ("English=en" for en-gb) which was wrong -- the cache-hit branch
@@ -2277,7 +2359,8 @@ sub _resolve_sublanguage_match
 
 	if(defined($self->{_sublanguage})) {
 		$self->{_rlanguage} = "$self->{_slanguage} ($self->{_sublanguage})";
-		$self->{_sublanguage_code_alpha2} = $variety;
+		$self->{_sublanguage_code} = $variety;
+		$self->{_sublanguage_code_alpha2} = $variety if(length($variety) == 2);
 		return 1;
 	}
 	return 0;
@@ -4117,8 +4200,8 @@ sub translation_file
 	my $lang = $self->language_code_alpha2();
 	return undef unless defined($lang) && ($lang =~ $LANG_CODE_RE);
 	my @candidates;
-	if(defined(my $sub = $self->sublanguage_code_alpha2())) {
-		push @candidates, "$lang-$sub" if $sub =~ $LANG_CODE_RE;
+	if(defined(my $sub = $self->sublanguage_code())) {
+		push @candidates, "$lang-$sub" if $sub =~ $REGION_CODE_RE;
 	}
 	push @candidates, $lang;
 
@@ -4181,6 +4264,24 @@ sub _code2language
 		$self->_cache_call($self->{_cache}, 'set', $CACHE_NS . "code2language:$code", $name, $CACHE_TTL_LONG);
 	}
 	return $name;
+}
+
+# -- _region_name ----------------------------------------------------------
+# Purpose:      The English name of the region of a language tag.
+# Entry:        $code -- "gb", "419" or "arg" (any case).
+# Exit:         The name, or undef if the code is not known.
+sub _region_name
+{
+	my ($self, $code) = @_;
+
+	return unless(defined($code));
+	return $M49_REGIONS{$code} if($code =~ /^[0-9]{3}\z/a);
+	return $self->_code2countryname($code) if(length($code) != 3);
+
+	# The warning filter: see _country_short_name
+	{ local $SIG{__WARN__} = _warn_filter(qr/redefined/); require Locale::Codes::Country }
+	my $alpha2 = Locale::Codes::Country::country_code2code(lc($code), 'alpha-3', 'alpha-2');
+	return $alpha2 ? $self->_code2countryname(lc($alpha2)) : undef;
 }
 
 # -- _code2country ---------------------------------------------------------
@@ -4652,11 +4753,10 @@ array reference or a hash reference of options).  In every case
 L<Object::Configure> replaces it with a L<Log::Abstraction> object.  An object
 that is missing one of the three methods is rejected by L</new>.
 
-=item * B<es-419 sublanguage returns undef>
+=item * B<Regions are matched by name, not by what they contain>
 
-Three-part regional codes such as C<es-419> (Latin American Spanish) do not
-resolve to a C<sublanguage()> value because ISO 3166-1 does not define '419'.
-This is a known limitation of the Locale::Object layer.
+C<es-419> in C<supported> is chosen for a visitor who asks for C<es-419>, but
+not for one who asks for C<es-AR>, although Argentina is in Latin America.
 
 =item * B<Whois lookups are slow and unreliable>
 
@@ -4703,10 +4803,6 @@ create a fresh object per request.
 Nigel Horne, C<< <njh at nigelhorne.com> >>
 
 =head1 BUGS
-
-If C<HTTP_ACCEPT_LANGUAGE> contains a sub-tag with a 3-digit UN M.49 region
-code (e.g. C<es-419> for Latin American Spanish), C<sublanguage()> returns
-C<undef> because ISO 3166-1 does not define numeric codes.
 
 Uses L<I18N::AcceptLanguage> to find the highest priority accepted language.
 This means that if you support languages at a lower priority, it may be missed.
@@ -4904,6 +5000,17 @@ You do not need it to use the module.
     │ result! : CC2 ∪ {⊥}
     ├───────────────────────────────────────────────────────────────
     │ result! = subcode2'
+    └───────────────────────────────────────────────────────────────
+
+=head2 sublanguage_code
+
+    ┌─ SublanguageCode ─────────────────────────────────────────────
+    │ EnsureResolved
+    │ result! : (CC2 ∪ CC3 ∪ M49) ∪ {⊥}
+    ├───────────────────────────────────────────────────────────────
+    │ result! = variety'
+    │ -- the region of the matched tag; subcode2' = variety' when it
+    │ -- has two letters, and ⊥ otherwise
     └───────────────────────────────────────────────────────────────
 
 =head2 requested_language

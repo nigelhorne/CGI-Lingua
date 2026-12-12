@@ -119,6 +119,8 @@ my %LEDGER = map { $_ => 1 } (
 	'code_alpha2: same as language_code_alpha2',
 	'sublanguage_code_alpha2: returns two-letter code',
 	'sublanguage_code_alpha2: returns undef',
+	'sublanguage_code: returns a region code',
+	'sublanguage_code: returns undef',
 	"requested_language: returns 'Language (Variant)'",
 	'requested_language: returns plain language',
 	"requested_language: returns 'Unknown'",
@@ -1488,6 +1490,41 @@ subtest 'ledger script: of the negotiated language' => sub {
 	is($al->('ar', 'ar')->is_rtl(undef), 1, 'undef means the negotiated language');
 };
 
+# -- UN M.49 and three-letter regions -----------------------------------------
+subtest 'ledger sublanguage_code: regions' => sub {
+	my $al = sub {
+		my ($header, @supported) = @_;
+		return CGI::Lingua->from_env({ HTTP_ACCEPT_LANGUAGE => $header },
+			supported => \@supported, dont_use_ip => 1);
+	};
+
+	my $l = $al->('es-419,es;q=0.8', 'es', 'es-419');
+	is($l->language(), 'Spanish', 'es-419 is matched');
+	is($l->sublanguage(), 'Latin America and the Caribbean', 'UN M.49 area');
+	is($l->sublanguage_code(), '419', 'its code');
+	ok(!defined($l->sublanguage_code_alpha2()), 'it has no two-letter code');
+	is($l->requested_language(), 'Spanish (Latin America and the Caribbean)', 'requested');
+	is($l->content_language(), 'es-419', 'content_language()');
+	_hit('sublanguage_code: returns a region code');
+
+	is($al->('en-029', 'en-029')->sublanguage(), 'Caribbean', 'only a regional entry');
+	is($al->('en-GB', 'en-gb')->sublanguage_code(), 'gb', 'two letters');
+
+	$l = $al->('es-ARG', 'es', 'es-arg');
+	is($l->sublanguage(), 'Argentina', 'alpha-3 country code');
+	is($l->sublanguage_code(), 'arg', 'as the supported list has it');
+
+	$l = $al->('en-029', 'en');
+	is($l->language(), 'English', 'base language serves a region we lack');
+	is($l->requested_language(), 'English (Caribbean)', 'but the region is named');
+	ok(!defined($l->sublanguage()), 'and no variant was chosen');
+	ok(!defined($l->sublanguage_code()), 'so no code');
+	_hit('sublanguage_code: returns undef');
+
+	is($al->('es-ARG', 'es')->requested_language(), 'Spanish (Argentina)', 'alpha-3 we lack');
+	is($al->('zh-yue', 'zh')->requested_language(), 'Chinese', 'three letters that are no country');
+};
+
 # -- from_env() ----------------------------------------------------------------
 
 subtest 'ledger from_env: the request comes from the hash, not %ENV' => sub {
@@ -1606,7 +1643,7 @@ subtest 'public methods leave $@, $!, $_ and alarm() alone' => sub {
 		[ 'new',                     sub { CGI::Lingua->new(supported => ['en-gb', 'fr']) } ],
 		map { my $m = $_; [ $m, sub { _web_only(CGI::Lingua->new(supported => ['en-gb', 'fr']))->$m() } ] }
 			qw(language preferred_language name sublanguage language_code_alpha2 code_alpha2
-			   sublanguage_code_alpha2 requested_language country locale time_zone is_rtl text_direction),
+			   sublanguage_code_alpha2 sublanguage_code requested_language country locale time_zone is_rtl text_direction),
 	);
 	push @calls,
 		[ 'plural_category',  sub { CGI::Lingua->new(supported => ['en-gb'])->plural_category(2) } ],

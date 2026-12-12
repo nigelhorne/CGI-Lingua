@@ -20,6 +20,8 @@ Revision history for CGI-Lingua
 	  country() asks, including your own
 	- New timeout argument to new()
 	- New script() method: Latn, Cyrl, Arab, Hans, Hant and so on
+	- New sublanguage_code() method: the region of the chosen variant,
+	  including UN M.49 areas such as 419
 	- New from_env() constructor for PSGI / Plack: the request comes from a
 	  hash instead of %ENV
 	- New lookup() and lookup_chain() methods: RFC 4647 "lookup" fallback
@@ -32,6 +34,10 @@ Revision history for CGI-Lingua
 	[ Bug Fixes ]
 	- A cache without get() and set() methods is ignored with a warning;
 	  with Object::Configure 0.27, new() died
+	- A regional entry with a UN M.49 area, such as es-419 or en-029, in the
+	  supported list is now matched; language() was 'Unknown'.
+	  requested_language() names these regions, and three-letter country
+	  codes such as es-ARG
 
 0.88	Sun Nov  8 10:34:04 AM EST 2026
 	[ Incompatible changes ]
