@@ -2,7 +2,7 @@
 # t/unit.t -- Black-box tests for every public method of CGI::Lingua.
 #
 # Strategy: each subtest drives the module through one documented behaviour
-# described in the POD.  All network I/O (IP geo lookups, Whois, geoplugin)
+# described in the POD.  All network I/O (IP geo lookups, Whois, country.is)
 # and optional modules (IP::Country, Geo::IP) are mocked so the suite runs
 # fully offline in any environment.
 #
@@ -66,7 +66,7 @@ my $HAS_IPC    = eval { require IP::Country::Fast; 1 } ? 1 : 0;
 my $HAS_DTZ    = eval { require DateTime::TimeZone::Local; 1 } ? 1 : 0;
 my $HAS_NO_MOD = eval { require Test::Without::Module; 1 } ? 1 : 0;
 
-# Block all Whois/geoplugin network calls for every test in this file.
+# Block all Whois/country.is network calls for every test in this file.
 # Individual subtests that need specific geo behaviour override via their
 # own mock before calling the method under test.
 Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
@@ -91,7 +91,10 @@ my %LEDGER = map { $_ => 1 } (
 	'new: returns CGI::Lingua object',
 	'new: returns copy when called on an object',
 	'new: warn "Cache get failed: ..."',
+	'new: warn "Ignoring cache: it must be an object with get() and set() methods"',
 	q{new: warn "Ignoring '...' in the supported list: not a language code"},
+	'new: croak "geo_providers must be an array ref or a provider name"',
+	q{new: warn "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"},
 	'language: warn "lang parameter contains invalid characters; ignoring"',
 	'language: warn "HTTP_ACCEPT_LANGUAGE contains invalid characters; ignoring"',
 	'language: warn "LC_ALL contains invalid characters; ignoring"',
@@ -122,11 +125,11 @@ my %LEDGER = map { $_ => 1 } (
 	q{country: warn "X isn't a valid IP address"},
 	'country: warn "cache contains a numeric country: N"',
 	'country: warn "IP matches to a numeric country"',
-	'country: warn "geoplugin returned unparseable JSON: ..."',
+	'country: warn "... returned unparseable JSON: ..."',
 	q{country: warn "Discarding malformed country code '...'"},
 	q{country: debug "Can't determine country from LAN connection X"},
 	q{country: debug "Can't determine country from loopback connection X"},
-	'country: warn "geoplugin lookup failed: ..."',
+	'country: warn "... lookup failed: ..."',
 	'country: warn "Cache get failed: ..."',
 	'country: warn "Cache set failed: ..."',
 	'country: warn "Cache remove failed: ..."',
@@ -184,7 +187,7 @@ sub _cannot_reach {
 	$SKIPPED{$key} = $why if delete $LEDGER{$key};
 }
 
-# The geoplugin and ip-api.com paths need both LWP::Simple::WithCache and
+# The country.is and ip-api.com paths need both LWP::Simple::WithCache and
 # JSON::Parse, which are optional (neither is a prerequisite, and CI runners
 # often lack them).  Without them, mark the states the caller would have
 # produced as unreachable, and say whether to skip.
@@ -240,6 +243,28 @@ sub _obj {
 }
 
 # -- new() ---------------------------------------------------------------------
+
+subtest 'ledger new: a cache that cannot be used' => sub {
+	local %ENV = ();
+	my @log;
+	my %args = (supported => ['en'], logger => \@log, cache => 'a string');
+	my $l = new_ok('CGI::Lingua' => [ \%args ]);
+	ok((grep { $_->{message} =~ /^Ignoring cache: it must be an object with get\(\) and set\(\) methods$/ } @log), 'exact warning');
+	is($args{cache}, 'a string', "the caller's hash is not changed");
+	_hit('new: warn "Ignoring cache: it must be an object with get() and set() methods"');
+};
+
+subtest 'ledger new: geo_providers that cannot be used' => sub {
+	local %ENV = ();
+	throws_ok { CGI::Lingua->new(supported => ['en'], geo_providers => { url => 'x' }) }
+		qr/^geo_providers must be an array ref or a provider name/, 'a hash, not a list';
+	_hit('new: croak "geo_providers must be an array ref or a provider name"');
+
+	my @log;
+	CGI::Lingua->new(supported => ['en'], logger => \@log, geo_providers => ['geoplugin']);
+	ok((grep { $_->{message} =~ /^Ignoring 'geoplugin' in geo_providers: not a known provider/ } @log), 'exact warning');
+	_hit(q{new: warn "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"});
+};
 # POD: Creates a CGI::Lingua object.
 #   - supported required (ArrayRef[Str] | Str)
 #   - croaks on missing, wrong-ref-type, or too-short/long string supported
@@ -945,7 +970,7 @@ sub _spied {
 }
 
 # Turn off the three local geo databases so that country() goes straight to
-# the (mocked) geoplugin service; the documented test pattern for this module.
+# the (mocked) country.is service; the documented test pattern for this module.
 sub _web_only {
 	my $l = shift;
 	$l->{_have_mmdb} = $l->{_have_ipcountry} = $l->{_have_geoip} = $l->{_have_geoipfree} = 0;
@@ -965,7 +990,7 @@ sub _unmock_all {
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef }) if $HAS_LWP;
 }
 
-sub _geoplugin { JSON::PP::encode_json({ geoplugin_countryCode => $_[0] }) }
+sub _web_json { JSON::PP::encode_json({ country => $_[0] }) }
 
 # -- new() ---------------------------------------------------------------------
 
@@ -1118,14 +1143,14 @@ subtest 'ledger country: numeric country in the cache is removed' => sub {
 subtest 'ledger country: hostile answers from the geo service' => sub {
 	plan(skip_all => $WEB_MISSING) if _web_missing(
 		'country: warn "IP matches to a numeric country"',
-		'country: warn "geoplugin returned unparseable JSON: ..."',
+		'country: warn "... returned unparseable JSON: ..."',
 		q{country: warn "Discarding malformed country code '...'"},
 	);
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 	my @cases = (
-		[ _geoplugin('12'),        qr/^IP matches to a numeric country$/,           'country: warn "IP matches to a numeric country"' ],
-		[ 'this is not JSON',      qr/^geoplugin returned unparseable JSON: /,       'country: warn "geoplugin returned unparseable JSON: ..."' ],
-		[ _geoplugin('G1'),        qr/^Discarding malformed country code 'g1'$/,     q{country: warn "Discarding malformed country code '...'"} ],
+		[ _web_json('12'),        qr/^IP matches to a numeric country$/,           'country: warn "IP matches to a numeric country"' ],
+		[ 'this is not JSON',      qr/^country\.is returned unparseable JSON: /,       'country: warn "... returned unparseable JSON: ..."' ],
+		[ _web_json('G1'),        qr/^Discarding malformed country code 'g1'$/,     q{country: warn "Discarding malformed country code '...'"} ],
 	);
 	for my $case (@cases) {
 		my ($body, $re, $key) = @{$case};
@@ -1151,7 +1176,7 @@ subtest "ledger country: lower-case code and 'Unknown' for EU" => sub {
 	SKIP: {
 		skip $WEB_MISSING, 1 if _web_missing("country: returns 'Unknown' for EU");
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
-		_mock_get(_geoplugin('EU'));
+		_mock_get(_web_json('EU'));
 		my $l = _web_only(CGI::Lingua->new(supported => ['en']));
 		is($l->country(), 'Unknown', "an EU address is 'Unknown'");
 		_hit("country: returns 'Unknown' for EU");
@@ -1343,7 +1368,7 @@ subtest 'public methods leave $@, $!, $_ and alarm() alone' => sub {
 		REMOTE_ADDR          => $IP{PUBLIC},
 		HTTP_USER_AGENT      => 'Mozilla/5.0 (Windows; en-GB)',
 	);
-	_mock_get(JSON::PP::encode_json({ timezone => $CFG{zone}, geoplugin_countryCode => 'GB' })) if $HAS_LWP;
+	_mock_get(JSON::PP::encode_json({ timezone => $CFG{zone}, country => 'GB' })) if $HAS_LWP;
 	local $SIG{ALRM} = sub { };
 
 	# Windows emulates alarm() and alarm(0) there returns 0 rather than the
@@ -1415,7 +1440,7 @@ subtest 'ledger cache failures: new() and country() warn and carry on' => sub {
 		local *{"${class}::$driver_sub"} = $stub;
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 		my ($l, $spy) = _spied(['en'], cache => $cache);
-		_mock_get(_geoplugin('GB'));
+		_mock_get(_web_json('GB'));
 		_web_only($l);
 		my $cc;
 		lives_ok { $cc = $l->country() } "$method failure: country() lives";
@@ -1429,9 +1454,9 @@ subtest 'ledger cache failures: new() and country() warn and carry on' => sub {
 	}
 };
 
-subtest 'ledger upstream outages: geoplugin and ip-api.com time out' => sub {
+subtest 'ledger upstream outages: country.is and ip-api.com time out' => sub {
 	plan(skip_all => $WEB_MISSING) if _web_missing(
-		'country: warn "geoplugin lookup failed: ..."',
+		'country: warn "... lookup failed: ..."',
 		'time_zone: warn "ip-api.com lookup failed: ..."',
 	);
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
@@ -1443,8 +1468,8 @@ subtest 'ledger upstream outages: geoplugin and ip-api.com time out' => sub {
 	_web_only($l);
 	my $cc;
 	lives_ok { $cc = $l->country() } 'country() survives the timeout';
-	ok($spy->logged('warn', qr/^geoplugin lookup failed: 500 read timeout/), 'country(): exact warning');
-	_hit('country: warn "geoplugin lookup failed: ..."');
+	ok($spy->logged('warn', qr/^country\.is lookup failed: 500 read timeout/), 'country(): exact warning');
+	_hit('country: warn "... lookup failed: ..."');
 
 	my $tz;
 	lives_ok { $tz = $l->time_zone() } 'time_zone() survives the timeout';

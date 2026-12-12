@@ -651,7 +651,7 @@ subtest 'country: eu result from IP::Country is discarded and falls through' => 
 	$l->{_have_geoip}     = $GEO_ABSENT;
 	$l->{_have_geoipfree} = $GEO_ABSENT;
 	$l->{_have_mmdb} = $GEO_ABSENT;
-	# Block the Whois/geoplugin fallbacks to keep test fast and offline
+	# Block the Whois/country.is fallbacks to keep test fast and offline
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub {});
 	my $r = $l->country();
 	ok(!defined($r) || $r ne 'eu', "'eu' from IP lookup is not returned as-is");
@@ -2348,6 +2348,37 @@ subtest '_mmdb_record: GEO_ABSENT never asks a reader; GEO_UNKNOWN probes once' 
 	is(scalar($probe->()), 1, '_load_mmdb called once');
 	is($l->{_have_mmdb}, $GEO_ABSENT, 'and the answer remembered');
 	_reset_mocks();
+};
+
+subtest '_check_geo_providers: default, names, hashes and hostile entries' => sub {
+	my @log;
+	my $logger = bless { log => \@log }, 'Func::Logger';
+	{ no warnings 'once'; *Func::Logger::warn = sub { push @{$_[0]{log}}, $_[1] } }
+	my $check = \&CGI::Lingua::_check_geo_providers;
+
+	my @names = map { $_->{name} } @{ $check->(undef, $logger) };
+	is_deeply(\@names, ['country.is'], 'default');
+	is_deeply($check->([], $logger), [], 'an empty list stays empty');
+	is($check->('country.is', $logger)->[0]{field}, 'country', 'a single name');
+	is($check->([ { url => 'https://geo.example:8443/v1/{ip}?key=secret', field => 'cc' } ], $logger)->[0]{name},
+		'geo.example:8443', 'named after the host, without the key');
+	is(scalar(@log), 0, 'no warnings so far');
+
+	my @bad = (
+		undef,
+		"nosuch\r\nforged",
+		{ url => 'file:///etc/passwd?{ip}', field => 'cc' },
+		{ url => 'https://{ip}/', field => 'cc' },
+		{ url => 'https://geo.example/?key=secret', field => 'cc' },
+		{ url => "https://geo.example/{ip}\n", field => 'cc' },
+		{ url => 'https://user:pass\@geo.example/{ip}', field => 'cc' },
+		{ url => 'https://geo.example/{ip}' },
+		{ url => ['https://geo.example/{ip}'], field => 'cc' },
+		sub { },
+	);
+	is_deeply($check->(\@bad, $logger), [], 'every bad entry dropped');
+	is(scalar(@log), scalar(@bad), 'one warning each');
+	ok(!(grep { /secret|pass|[\r\n]/ } @log), 'no key, password or line break is logged');
 };
 
 done_testing();

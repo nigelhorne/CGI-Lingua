@@ -679,7 +679,7 @@ subtest 'country: _have_geoip=UNKNOWN triggers _load_geoip (NUM_BOUNDARY_1115_27
 	is($load_called, 1, '_load_geoip called when _have_geoip=UNKNOWN (NUM_BOUNDARY_1115 positive)');
 };
 
-subtest 'country: geoplugin JSON path (COND_INV_1154_3)' => sub {
+subtest 'country: country.is JSON path (COND_INV_1154_3)' => sub {
 	# Kill COND_INV_1154: if(my $data = LWP::get(...)) — when data is truthy, parse JSON.
 	# Mutant (unless): skips JSON parse even when data returned → _country not set.
 	SKIP: {
@@ -696,7 +696,7 @@ subtest 'country: geoplugin JSON path (COND_INV_1154_3)' => sub {
 		{
 			local $SIG{__WARN__} = sub {};
 			Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-				sub { '{"geoplugin_countryCode":"DE"}' });
+				sub { '{"country":"DE"}' });
 		}
 		my $c = $l->country();
 		{
@@ -705,7 +705,7 @@ subtest 'country: geoplugin JSON path (COND_INV_1154_3)' => sub {
 		}
 		_block_network();
 
-		is($c, 'de', 'geoplugin JSON path sets country (COND_INV_1154)');
+		is($c, 'de', 'country.is JSON path sets country (COND_INV_1154)');
 	}
 };
 

@@ -16,7 +16,7 @@
 # to change.
 #
 # No network I/O: IP::Country and Geo::IPfree are disabled on each object, and
-# geoplugin / Whois are mocked out in case the database has no entry.
+# country.is / Whois are mocked out in case the database has no entry.
 
 use strict;
 use warnings;

@@ -53,7 +53,7 @@ my $test_requires = {
 	'IPC::Run3' => 0,
 	'File::Temp' => 0,
 	'FindBin' => 0,
-	# Needed so the geoplugin and ip-api.com code paths are tested at all;
+	# Needed so the country.is and ip-api.com code paths are tested at all;
 	# they are optional at run time (see the web_lookups feature below)
 	'JSON::Parse' => 0,
 	'LWP::Simple::WithCache' => 0.04,
@@ -144,7 +144,7 @@ WriteMakefile(
 				prereqs => { runtime => { recommends => { 'Data::Validate::IP' => 0.25, 'NetAddr::IP' => 0 } } },
 			},
 			web_lookups => {
-				description => 'Look up the country (geoplugin.net) and time zone (ip-api.com) over the web when no local geo database answers; JSON::Parse and LWP::Simple::WithCache (or LWP::Simple) are needed',
+				description => 'Look up the country (country.is, or another geo_providers service) and time zone (ip-api.com) over the web when no local geo database answers; JSON::Parse and LWP::Simple::WithCache (or LWP::Simple) are needed',
 				prereqs => { runtime => { recommends => { 'JSON::Parse' => 0, 'LWP::Simple::WithCache' => 0.04, 'LWP::Simple' => 0 } } },
 			},
 			local_time_zone => {

@@ -168,14 +168,16 @@ if(-e 't/online.enabled') {
 			supported => ['en', 'fr'],
 		]);
 		# Force the logger, in case a logger is defined in a config file that Config::Abstraction reads
+		# Record the warnings: Log::Abstraction catches anything a code logger throws
+		my @warnings;
 		$l->{'logger'} = Log::Abstraction->new({
 			'level' => 'warn',
 			'logger' => sub {
-				die $_[0]->{'message'}->[0];
+				push @warnings, join('', @{$_[0]->{'message'}});
 			}
 		});
-		local $SIG{__WARN__} = sub { die $_[0] };	# Probably not needed
-		throws_ok { $l->language() } qr/a\.b\.c\.d isn't a valid IP address/, 'Detects invalid IP address';
+		$l->language();
+		ok((grep { /a\.b\.c\.d isn't a valid IP address/ } @warnings), 'Detects invalid IP address');
 		ok(defined($l->requested_language()));
 		ok($l->requested_language() eq 'Unknown');
 		ok(!defined($l->language_code_alpha2()));

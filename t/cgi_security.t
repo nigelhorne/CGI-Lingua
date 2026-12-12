@@ -77,7 +77,7 @@ Readonly my @CRLF_PAYLOADS => (
 # ── Network block ─────────────────────────────────────────────────────────────
 
 # Block all real network I/O for the entire file.  Subtests that need specific
-# whois/geoplugin behaviour override locally before restoring.
+# whois/country.is behaviour override locally before restoring.
 Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef }) if $HAS_LWP;
 
@@ -400,7 +400,7 @@ subtest '_clean_country_code: strips trailing # comment from whois response' => 
 	if(defined $cc) {
 		is($cc, 'us', 'Trailing # comment stripped; code is lowercase us');
 	} else {
-		pass('country() returned undef (geoplugin mock suppressed data)');
+		pass('country() returned undef (country.is mock suppressed data)');
 	}
 	Test::Mockingbird::restore_all();
 	_block_network();
@@ -429,20 +429,20 @@ subtest '_clean_country_code: CRLF + injected header does not propagate' => sub 
 	_block_network();
 };
 
-# ── 12. JSON API response injection (geoplugin / ip-api.com) ─────────────────
+# ── 12. JSON API response injection (country.is / ip-api.com) ─────────────────
 # The module calls JSON::Parse::parse_json() on external API responses and
 # extracts a field.  A hostile upstream server could return an XSS payload
 # in the countryCode field.
 
-subtest 'geoplugin JSON: XSS payload in countryCode is not returned as-is' => sub {
+subtest 'country.is JSON: XSS payload in countryCode is not returned as-is' => sub {
 	unless($HAS_LWP && $HAS_JSON) {
 		pass('LWP::Simple::WithCache or JSON::Parse not installed; skipping');
 		return;
 	}
 
-	# Simulate a hostile geoplugin response with a script tag in countryCode.
+	# Simulate a hostile country.is response with a script tag in countryCode.
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-		sub { '{"geoplugin_countryCode":"GB<script>alert(1)<\/script>"}' });
+		sub { '{"country":"GB<script>alert(1)<\/script>"}' });
 
 	local %ENV = (REMOTE_ADDR => $PUBLIC_IP);
 	my $l = _obj();
@@ -473,7 +473,7 @@ subtest 'ip-api JSON: XSS payload in timezone field is not returned as-is' => su
 		return;
 	}
 
-	# Mock geoplugin to return nothing (so ip-api path runs for time_zone)
+	# Mock country.is to return nothing (so ip-api path runs for time_zone)
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
 		sub { '{"timezone":"Europe\/London<script>alert(1)<\/script>"}' });
 
@@ -497,7 +497,7 @@ subtest 'ip-api JSON: XSS payload in timezone field is not returned as-is' => su
 	_block_network();
 };
 
-subtest 'geoplugin JSON: malformed JSON does not croak' => sub {
+subtest 'country.is JSON: malformed JSON does not croak' => sub {
 	unless($HAS_LWP && $HAS_JSON) {
 		pass('LWP::Simple::WithCache or JSON::Parse not installed; skipping');
 		return;
@@ -505,7 +505,7 @@ subtest 'geoplugin JSON: malformed JSON does not croak' => sub {
 
 	# A hostile server returns truncated/broken JSON.
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-		sub { '{"geoplugin_countryCode":' });    # truncated
+		sub { '{"country":' });    # truncated
 
 	local %ENV = (REMOTE_ADDR => $PUBLIC_IP);
 	my $l = _obj();
@@ -513,7 +513,7 @@ subtest 'geoplugin JSON: malformed JSON does not croak' => sub {
 	$l->{_have_geoip}     = 0;
 	$l->{_have_geoipfree} = 0;
 	$l->{_have_mmdb} = 0;
-	lives_ok { $l->country() } 'Malformed geoplugin JSON does not croak';
+	lives_ok { $l->country() } 'Malformed country.is JSON does not croak';
 	Test::Mockingbird::restore_all();
 	_block_network();
 };

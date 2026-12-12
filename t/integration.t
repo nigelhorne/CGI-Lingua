@@ -5,7 +5,7 @@
 # These subtests focus on stateful workflows and cross-method coherence rather
 # than testing individual methods in isolation (which t/unit.t covers).
 #
-# Network I/O (Whois, geoplugin, ip-api.com) is blocked globally; individual
+# Network I/O (Whois, country.is, ip-api.com) is blocked globally; individual
 # subtests install narrowly-scoped mocks for specific responses as needed.
 #
 # IP::Country is excluded via Test::Without::Module so CGI::Lingua's lazy-
@@ -56,9 +56,9 @@ Readonly my %IP => (
 	US       => '4.4.4.4',
 );
 
-# Canned JSON bodies returned by mocked geoplugin / ip-api calls.
-Readonly my $GEO_JSON_US  => '{"geoplugin_countryCode":"US"}';
-Readonly my $GEO_JSON_GB  => '{"geoplugin_countryCode":"GB"}';
+# Canned JSON bodies returned by mocked country.is / ip-api calls.
+Readonly my $GEO_JSON_US  => '{"country":"US"}';
+Readonly my $GEO_JSON_GB  => '{"country":"GB"}';
 Readonly my $TZ_JSON_GB   => '{"timezone":"Europe/London"}';
 Readonly my $TZ_JSON_US   => '{"timezone":"America/New_York"}';
 
@@ -508,7 +508,7 @@ subtest 'spy: _resolve_country_via_whois NOT called when IP::Country is present'
 	_block_network();
 };
 
-subtest 'spy: LWP::Simple::WithCache::get called when IP::Country is absent (geoplugin fallback)' => sub {
+subtest 'spy: LWP::Simple::WithCache::get called when IP::Country is absent (country.is fallback)' => sub {
 	SKIP: {
 		skip 'LWP::Simple::WithCache or JSON::Parse not installed', 1
 			unless $HAS_LWP && $HAS_JSON;
@@ -535,7 +535,7 @@ subtest 'spy: LWP::Simple::WithCache::get called when IP::Country is absent (geo
 
 		my @calls = $lwp_spy->();
 		ok(scalar @calls > 0,
-			'LWP::Simple::WithCache::get called at least once for geoplugin fallback');
+			'LWP::Simple::WithCache::get called at least once for country.is fallback');
 
 		diag('LWP call args: ' . join(', ', map { $_->[1] // '(undef)' } @calls))
 			if $ENV{TEST_VERBOSE};
@@ -552,10 +552,10 @@ subtest 'spy: LWP::Simple::WithCache::get called when IP::Country is absent (geo
 # Geo::IPfree the sentinel-injection helpers (_inject_geoip, _inject_geoipfree)
 # cover the "present" path; explicit GEO_ABSENT injection covers the "absent"
 # path.  Together these four subtests walk the full fallback chain:
-#   IP::Country -> Geo::IP -> Geo::IPfree -> geoplugin -> Whois
+#   IP::Country -> Geo::IP -> Geo::IPfree -> country.is -> Whois
 # -------------------------------------------------------------------------------
 
-subtest 'optional: IP::Country absent - country() falls through to geoplugin JSON' => sub {
+subtest 'optional: IP::Country absent - country() falls through to country.is JSON' => sub {
 	SKIP: {
 		skip 'LWP::Simple::WithCache or JSON::Parse not installed', 1
 			unless $HAS_LWP && $HAS_JSON;
@@ -574,7 +574,7 @@ subtest 'optional: IP::Country absent - country() falls through to geoplugin JSO
 
 		my $cc = $l->country();
 		is($cc, 'us',
-			'country() returns US from geoplugin JSON when IP::Country is absent');
+			'country() returns US from country.is JSON when IP::Country is absent');
 
 		{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 		_block_network();
@@ -609,7 +609,7 @@ subtest 'optional: Geo::IPfree resolves country when Geo::IP also absent' => sub
 	_block_network();
 };
 
-subtest 'optional: IP::Country absent + geoplugin fails - Whois is attempted' => sub {
+subtest 'optional: IP::Country absent + country.is fails - Whois is attempted' => sub {
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 
 	my $l = _obj([$LANG{EN}]);
@@ -621,12 +621,12 @@ subtest 'optional: IP::Country absent + geoplugin fails - Whois is attempted' =>
 	# Whois call is globally mocked to a no-op; spy on it to verify it fires.
 	my $whois_spy = Test::Mockingbird::spy('CGI::Lingua', '_resolve_country_via_whois');
 
-	# LWP returns undef (global mock) - geoplugin fails, so Whois must be tried.
+	# LWP returns undef (global mock) - country.is fails, so Whois must be tried.
 	$l->country();
 
 	my @calls = $whois_spy->();
 	ok(scalar @calls > 0,
-		'_resolve_country_via_whois attempted when IP::Country and geoplugin both fail');
+		'_resolve_country_via_whois attempted when IP::Country and country.is both fail');
 
 	{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 	_block_network();
@@ -792,7 +792,7 @@ Readonly my %CANNED => (
 	'IP::Country::Fast' => 'US',
 	'Geo::IP'           => 'GB',
 	'Geo::IPfree'       => 'FR',
-	geoplugin           => 'DE',
+	'country.is'        => 'DE',
 	whois               => 'JP',
 );
 
@@ -826,9 +826,9 @@ my %have = map { my $m = $_; ($m => (eval "require $m; 1" ? 1 : 0)) } @{$cfg->{p
 	}
 	my $web = sub {
 		my ($via, $url) = @_;
-		if($url =~ /geoplugin/) {
-			$called{geoplugin}++;
-			return $canned{geoplugin_raw} // JSON::PP::encode_json({ geoplugin_countryCode => $canned{geoplugin} });
+		if($url =~ /country\.is/) {
+			$called{'country.is'}++;
+			return $canned{web_raw} // JSON::PP::encode_json({ country => $canned{'country.is'} });
 		}
 		$called{"ip-api via $via"}++;
 		return JSON::PP::encode_json({ timezone => $canned{"zone $via"} });
@@ -916,7 +916,7 @@ my $HAS_LOCALE_DB = eval {
 subtest 'optional matrix: country() source order over every geo-module combination' => sub {
 	# Strategy: 5 optional modules give 32 combinations.  For each, the
 	# POD order is IP::Country, Geo::IP (only with a GeoIP.dat), Geo::IPfree,
-	# geoplugin (needs LWP::Simple::WithCache and JSON::Parse), then Whois.
+	# country.is (needs LWP::Simple::WithCache and JSON::Parse), then Whois.
 	# The first installed source must win, earlier sources must have been
 	# asked, and no later source may be asked (no wasted network calls).
 	# The winning country then drives the IP-based language choice.
@@ -940,7 +940,7 @@ subtest 'optional matrix: country() source order over every geo-module combinati
 			[ 'IP::Country::Fast', $have{'IP::Country::Fast'} ],
 			[ 'Geo::IP',           $have{'Geo::IP'} && $GEOIP_DB ],
 			[ 'Geo::IPfree',       $have{'Geo::IPfree'} ],
-			[ 'geoplugin',         $have{'LWP::Simple::WithCache'} && $have{'JSON::Parse'} ],
+			[ 'country.is',        $have{'LWP::Simple::WithCache'} && $have{'JSON::Parse'} ],
 			[ 'whois',             1 ],
 		);
 		my @asked;
@@ -1181,7 +1181,7 @@ subtest 'permissions: translation directory that cannot be searched' => sub {
 
 my $HAS_WHOIS = eval { require Net::Whois::IP; require Net::Whois::IANA; 1 };
 
-# Make country() go straight to geoplugin and then a real (mocked) Whois.
+# Make country() go straight to country.is and then a real (mocked) Whois.
 sub _web_chain {
 	my ($l, %whois) = @_;
 	$l->{_have_mmdb} = $l->{_have_ipcountry} = $l->{_have_geoip} = $l->{_have_geoipfree} = 0;
@@ -1205,7 +1205,7 @@ sub _restore {
 	_block_network();
 }
 
-subtest 'sabotage: geoplugin timeout fails over to Whois' => sub {
+subtest 'sabotage: country.is timeout fails over to Whois' => sub {
 	plan(skip_all => 'LWP::Simple::WithCache, JSON::Parse or Net::Whois not installed') unless $HAS_LWP && $HAS_JSON && $HAS_WHOIS;
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 	my $l = _spied_obj(supported => ['en']);
@@ -1219,11 +1219,11 @@ subtest 'sabotage: geoplugin timeout fails over to Whois' => sub {
 	my @calls = $whois->();
 	is(scalar(@calls), 1, 'Whois asked once');
 	is($calls[0][1], $IP{PUBLIC}, 'Whois asked about the visitor address');
-	ok((grep { /^geoplugin lookup failed: 500 read timeout/ } $l->{logger}->warnings()), 'timeout logged');
+	ok((grep { /^country.is lookup failed: 500 read timeout/ } $l->{logger}->warnings()), 'timeout logged');
 	_restore();
 };
 
-subtest 'sabotage: slow geoplugin is asked once, not retried' => sub {
+subtest 'sabotage: slow country.is is asked once, not retried' => sub {
 	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSON && $HAS_WHOIS;
 	require Time::HiRes;
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
@@ -1237,25 +1237,25 @@ subtest 'sabotage: slow geoplugin is asked once, not retried' => sub {
 	my $elapsed = Time::HiRes::tv_interval($start);
 	diag("country() took ${elapsed}s") if $ENV{TEST_VERBOSE};
 	ok(!defined($cc), 'no country when every source fails');
-	is($calls, 1, 'geoplugin called exactly once');
+	is($calls, 1, 'country.is called exactly once');
 	cmp_ok($elapsed, '<', $CFG{latency} + $CFG{latency_slack}, 'returns after one delay, no retry loop');
 	_restore();
 };
 
-subtest 'sabotage: malformed geoplugin payloads' => sub {
+subtest 'sabotage: malformed country.is payloads' => sub {
 	# Every payload must leave country() alive, with no country (or the
 	# documented 'Unknown' for EU), and still try Whois.
 	plan(skip_all => 'LWP::Simple::WithCache, JSON::Parse or Net::Whois not installed') unless $HAS_LWP && $HAS_JSON && $HAS_WHOIS;
 	my %payloads = (
-		'truncated JSON'        => '{"geoplugin_countryCode": "G',
+		'truncated JSON'        => '{"country": "G',
 		'JSON array'            => '[1,2,3]',
-		'object as the code'    => '{"geoplugin_countryCode": {"a": 1}}',
+		'object as the code'    => '{"country": {"a": 1}}',
 		'HTML error page'       => '<html><body>502 Bad Gateway</body></html>',
 		'empty body'            => '',
 		'binary junk'           => join('', map { chr } 0 .. 255),
 		'huge payload'          => '{"x":"' . ('a' x $CFG{big_payload}) . '"}',
-		'script in the code'    => '{"geoplugin_countryCode": "GB<script>"}',
-		'403 paywall answer'    => '{"geoplugin_status":403,"geoplugin_message":"upgrade"}',
+		'script in the code'    => '{"country": "GB<script>"}',
+		'403 paywall answer'    => '{"country.is_status":403,"country.is_message":"upgrade"}',
 	);
 	for my $why (sort keys %payloads) {
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
@@ -1270,6 +1270,32 @@ subtest 'sabotage: malformed geoplugin payloads' => sub {
 		is(scalar(@asked), 1, "$why: Whois still tried");
 		_restore();
 	}
+};
+
+subtest 'geo_providers: asked in order with the address in place' => sub {
+	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSON;
+	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
+	my $l = _spied_obj(supported => ['en'], geo_providers => [
+		{ url => 'https://first.example/{ip}', field => 'cc' },
+		'country.is',
+		{ url => 'https://never.example/{ip}', field => 'cc' },
+	]);
+	_web_chain($l);
+	my @urls;
+	_set_get(sub { push @urls, $_[0]; return $_[0] =~ /first/ ? '{"cc":"XX"}' : '{"country":"NZ"}' });
+
+	is($l->country(), 'nz', 'XX is no answer, so the next service is used');
+	is_deeply(\@urls, [ "https://first.example/$IP{PUBLIC}", "https://api.country.is/$IP{PUBLIC}" ],
+		'in order, stopping at the first answer');
+	_restore();
+
+	$l = _spied_obj(supported => ['en'], geo_providers => []);
+	_web_chain($l);
+	@urls = ();
+	_set_get(sub { push @urls, $_[0]; return '{"country":"NZ"}' });
+	ok(!defined($l->country()), 'no country without a web service');
+	is(scalar(@urls), 0, 'no web request is made');
+	_restore();
 };
 
 subtest 'sabotage: Whois and IANA both down' => sub {

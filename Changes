@@ -1,5 +1,18 @@
 Revision history for CGI-Lingua
 
+0.89
+	[ Incompatible changes ]
+	- country() no longer asks geoplugin.net, which has no free tier any
+	  more; it asks https://country.is/ instead, so that service is now sent
+	  the visitor's IP address.  Pass geo_providers => [] to ask no web
+	  service
+	[ Enhancement ]
+	- New geo_providers argument to new(): choose the web services that
+	  country() asks, including your own
+	[ Bug Fixes ]
+	- A cache without get() and set() methods is ignored with a warning;
+	  with Object::Configure 0.27, new() died
+
 0.88	Sun Nov  8 10:34:04 AM EST 2026
 	[ Incompatible changes ]
 	- The locale is read as POSIX does: LC_ALL, then LC_MESSAGES, then LANG,

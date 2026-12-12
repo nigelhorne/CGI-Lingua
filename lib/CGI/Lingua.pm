@@ -16,15 +16,11 @@ use Class::Autouse qw{
 	I18N::AcceptLanguage
 };
 
-our $VERSION = '0.88';
+our $VERSION = '0.89';
 
 # Post-release roadmap (from the 0.87 gap analysis).
 #
 # Upstream services
-# TODO: geoplugin.net has no free tier any more, so that look-up is dead code
-#	for nearly everyone.  Make the web providers configurable
-#	(geo_providers => [...]) with a built-in client for a free HTTPS
-#	service, or drop geoplugin.
 # TODO: ip-api.com is plain HTTP and limited to 45 requests a minute; answers
 #	are validated but can be read and altered in transit.  Allow an API key
 #	/ HTTPS provider and add rate limiting or back-off.
@@ -151,6 +147,18 @@ our @GEOIP2_MMDB = map {
 # is the pure-Perl reader that GeoIP2::Database::Reader is built on.
 Readonly my @MMDB_READERS => ('IP::Geolocation::MMDB', 'MaxMind::DB::Reader');
 
+# The web services country() can ask, by the name given in geo_providers.  Each
+# answers {ip} with a JSON object holding the country code in "field".
+Readonly my %GEO_PROVIDERS => (
+	'country.is' => { url => 'https://api.country.is/{ip}', field => 'country' },
+);
+Readonly my @DEFAULT_GEO_PROVIDERS => ('country.is');
+
+# A caller's own provider: an http(s) URL with {ip} after the host.  Captures
+# the host, which names the provider in messages (the rest may hold an API key).
+Readonly my $PROVIDER_URL_RE   => qr{^https?://([A-Za-z0-9.\-\[\]:]+)/[^\s{}]*\{ip\}[^\s{}]*\z}a;
+Readonly my $PROVIDER_FIELD_RE => qr/^[A-Za-z0-9_\-]{1,64}\z/a;
+
 Readonly my %RESTORABLE => (
 	_slanguage               => $NAME_RE,
 	_rlanguage               => $NAME_RE,
@@ -205,7 +213,7 @@ CGI::Lingua - Create a multilingual web page
 
 =head1 VERSION
 
-Version 0.88
+Version 0.89
 
 =cut
 
@@ -380,7 +388,8 @@ L</country> tries these sources in order, and stops at the first answer:
 L</@CGI::Lingua::GEOIP2_MMDB>), then L<IP::Country>, then L<Geo::IP>, then
 L<Geo::IPfree>, if they are installed.
 
-=item 4. The geoplugin.net web service.
+=item 4. The web services in C<geo_providers> (by default L<https://country.is/>);
+see L</new>.
 
 =item 5. A Whois look-up (L<Net::Whois::IP>, then L<Net::Whois::IANA>).
 
@@ -476,6 +485,37 @@ the warning C<"lang parameter contains invalid characters; ignoring">.
 When true, CGI::Lingua never guesses the language from the visitor's
 IP address.
 
+=item * C<geo_providers> (optional)
+
+The web services that L</country> asks, in order, when no local database
+answers. Each entry is one of:
+
+=over 4
+
+=item * C<'country.is'>, the built-in client for L<https://country.is/>:
+free, over HTTPS, with no API key and no quota, but limited to 10 requests
+a second from your server.
+
+=item * A hash reference C<< { url => ..., field => ... } >> for any other
+service that answers with a JSON object. C<url> is an C<http> or C<https> URL
+in which C<{ip}>, somewhere after the host name, stands for the visitor's
+address. C<field> is the name of the top-level member holding the two-letter
+country code.
+
+=back
+
+The default is C<['country.is']>. A single name may be given without the
+array. An empty list means that no web service is asked; a Whois look-up is
+still made. An entry that is neither of the above is dropped with a warning.
+
+B<Privacy:> each service in the list is sent the visitor's IP address.
+
+    CGI::Lingua->new(supported => ['en'], geo_providers => []);	# none
+    CGI::Lingua->new(supported => ['en'], geo_providers => [
+        { url => 'http://localhost:8080/{ip}', field => 'country' },	# self-hosted
+        'country.is',
+    ]);
+
 =item * C<syslog> (optional)
 
 Passed on to the logging configuration.
@@ -503,6 +543,7 @@ The copy also keeps any answers that the original has already worked out
         logger              => { type => 'object|arrayref|hashref|string', optional => 1 },
         info                => { type => 'object', can => 'lang', optional => 1 },
         dont_use_ip         => { type => 'boolean', optional => 1 },
+        geo_providers       => { type => 'string|arrayref', optional => 1 },
         syslog              => { type => 'boolean|hashref', optional => 1 },
         debug               => { type => 'boolean', optional => 1 },
     }
@@ -551,15 +592,21 @@ C<new()> dies (with L<Carp/croak>) with one of these messages:
         - new() was called as a function, with arguments
     "info must be an object with a lang() method"
         - info is not an object, or has neither lang() nor AUTOLOAD
+    "geo_providers must be an array ref or a provider name"
+        - geo_providers is a reference, but not to an array
 
 It warns, and carries on, with:
 
+    "Ignoring cache: it must be an object with get() and set() methods"
+        - cache is not an object, or is missing one of them
     "Ignoring '...' in the supported list: not a language code"
         - an entry of the supported list is not a language tag
     "Cache get failed: ..."
         - the cache died while looking up saved answers
     "Discarding malformed cache entry for ..."
         - the saved answers were not in the shape CGI::Lingua writes
+    "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"
+        - an entry of geo_providers cannot be used
 
 =head3 PSEUDOCODE
 
@@ -594,6 +641,9 @@ sub new
 	} elsif(ref($class)) {
 		# Clone: overlay new params onto existing object state
 		$params->{_supported} ||= $params->{supported} if defined $params->{'supported'};
+		if(defined($params->{'geo_providers'})) {
+			$params->{_geo_providers} = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'} || $class->{'logger'});
+		}
 		return bless { %{$class}, %{$params} }, ref($class);
 	}
 
@@ -610,8 +660,26 @@ sub new
 		}
 	}
 
+	# A cache without get() and set() is no use.  Drop it here: Object::Configure
+	# 0.27 croaks on one, and a caller's mistake must not take down the request.
+	my $bad_cache = defined($params->{'cache'}) && !(Scalar::Util::blessed($params->{'cache'}) && $params->{'cache'}->can('get') && $params->{'cache'}->can('set'));
+	if($bad_cache) {
+		$params = { %{$params} };	# the hash may be the caller's
+		delete $params->{'cache'};
+	}
+
 	# Object::Configure runs evals and file tests; keep them off the caller's $@ and $!
 	$params = do { local ($@, $!); Object::Configure::configure($class, $params) };
+
+	# Said only now, so that it goes to the logger Object::Configure built
+	if($bad_cache) {
+		my $msg = 'Ignoring cache: it must be an object with get() and set() methods';
+		if(Scalar::Util::blessed($params->{'logger'}) && $params->{'logger'}->can('warn')) {
+			$params->{'logger'}->warn($msg);
+		} else {
+			Carp::carp($msg);
+		}
+	}
 
 	# Normalise supported / supported_languages alias
 	$params->{'supported'} ||= $params->{'supported_languages'};
@@ -669,6 +737,8 @@ sub new
 		}
 	}
 
+	my $geo_providers = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'});
+
 	my $self = bless {
 		%{$params},
 		_supported       => \@supported,
@@ -676,6 +746,7 @@ sub new
 		_info            => $info,
 		_syslog          => $params->{syslog},
 		_dont_use_ip     => $params->{dont_use_ip} || 0,
+		_geo_providers   => $geo_providers,
 		_have_mmdb       => $GEO_UNKNOWN,
 		_have_ipcountry  => $GEO_UNKNOWN,
 		_have_geoip      => $GEO_UNKNOWN,
@@ -724,6 +795,50 @@ sub new
 
 	return $self;
 }
+# -- _check_geo_providers --------------------------------------------------
+# Purpose:      Turn the geo_providers argument into the list country() walks.
+# Entry:        $wanted -- undef (use the default), a name, or an arrayref of
+#                          names and { url => ..., field => ... } hashes
+#               $logger -- new()'s logger, if any
+# Exit:         Arrayref of { name, url, field }, possibly empty.
+# Side Effects: Croaks for another kind of value; warns about and drops an
+#               entry it cannot use, so a mistake never adds a look-up.
+sub _check_geo_providers
+{
+	my ($wanted, $logger) = @_;
+
+	$wanted //= [ @DEFAULT_GEO_PROVIDERS ];
+	$wanted = [ $wanted ] unless ref($wanted);
+	Carp::croak('geo_providers must be an array ref or a provider name') unless(ref($wanted) eq 'ARRAY');
+
+	my @providers;
+	for my $entry (@{$wanted}) {
+		if(defined($entry) && !ref($entry) && exists($GEO_PROVIDERS{$entry})) {
+			push @providers, { name => $entry, %{$GEO_PROVIDERS{$entry}} };
+			next;
+		}
+		if(ref($entry) eq 'HASH') {
+			my ($url, $field) = @{$entry}{qw(url field)};
+			if(defined($url) && !ref($url) && ($url =~ $PROVIDER_URL_RE)) {
+				my $host = $1;
+				if(defined($field) && !ref($field) && ($field =~ $PROVIDER_FIELD_RE)) {
+					push @providers, { name => $host, url => $url, field => $field };
+					next;
+				}
+			}
+		}
+		# A hash is not printed: its URL may hold an API key
+		my $what = ref($entry) ? 'a ' . ref($entry) . ' reference' : q{'} . _printable($entry) . q{'};
+		my $msg = "Ignoring $what in geo_providers: not a known provider or a { url, field } hash";
+		if(Scalar::Util::blessed($logger) && $logger->can('warn')) {
+			$logger->warn($msg);
+		} else {
+			Carp::carp($msg);
+		}
+	}
+	return \@providers;
+}
+
 # -- _build_cache_key ----------------------------------------------------------
 # Purpose:      Produce a deterministic string key for the per-request cache
 #               entry stored in new() and DESTROY().
@@ -1822,11 +1937,10 @@ every look-up goes over the network, so please use a C<cache> (see L</new>).
 
 The answer is remembered, so a second call on the same object is fast.
 
-Note that as of October 2026 geoplugin.net, one of the remote
-fallbacks, no longer has a free tier: it answers with an HTTP 403 and
-a "please upgrade to a paid plan" message, which contains no country
-code, so the lookup falls through to Whois.
-The geoplugin.net code is kept in case that changes.
+The web services asked are set by the C<geo_providers> argument of L</new>.
+They need L<LWP::Simple::WithCache> and L<JSON::Parse>.
+An C<XX> answer ("not known") is treated as no answer.
+Earlier versions asked geoplugin.net, which no longer has a free tier.
 
 Legacy MaxMind F<GeoIP.dat> databases, as used by L<Geo::IP>, are no
 longer updated (Debian's C<geoip-database> package is frozen at
@@ -1873,9 +1987,9 @@ These are warnings. C<country()> does not die.
     "X.X.X.X isn't a valid IP address"
     "cache contains a numeric country: N"
     "IP matches to a numeric country"
-    "geoplugin returned unparseable JSON: ..."
+    "... returned unparseable JSON: ..." (naming the web service)
     "Discarding malformed country code '...'"
-    "geoplugin lookup failed: ..."
+    "... lookup failed: ..." (naming the web service)
     "Cache get failed: ...", "Cache set failed: ...", "Cache remove failed: ..."
     "Discarding malformed cache entry for ..."
     "Can't open ... with Geo::IP; not using it"
@@ -1900,8 +2014,8 @@ These are debug messages, sent only to the logger:
     8. Try IP::Country::Fast (local DB)
     9. Try Geo::IP (local DB)
     10. Try Geo::IPfree (local DB, skip $BROKEN_GEOIPFREE)
-    11. Try geoplugin.net JSON API (LWP::Simple::WithCache;
-        no free tier as of October 2026, so normally yields nothing)
+    11. Try each of geo_providers in turn (LWP::Simple::WithCache
+        and JSON::Parse)
     12. Last resort: Net::Whois::IP then Net::Whois::IANA
     13. Sanitise: discard numeric, normalise HK->CN, handle EU special case,
         discard anything that is not two lower-case letters
@@ -2096,32 +2210,12 @@ sub country {
 		delete $self->{_country};
 	}
 
-	# Remote JSON lookup via geoplugin
-	if((!$self->{_country}) &&
-	   (eval { require LWP::Simple::WithCache; require JSON::Parse })) {
-		$self->_debug("Look up $ip on geoplugin");
+	# A local database may say "0" or "": that is no answer
+	delete $self->{_country} unless($self->{_country});
 
-		# A timeout or connection error must not take down the request;
-		# fall through to Whois instead
-		my $data = eval { local $SIG{__DIE__}; LWP::Simple::WithCache::get("https://www.geoplugin.net/json.gp?ip=$ip") };
-		$self->_warn({ warning => "geoplugin lookup failed: $@" }) if $@;
-		if($data) {
-			eval { $self->{_country} = JSON::Parse::parse_json($data)->{'geoplugin_countryCode'} };
-			$self->_warn({ warning => "geoplugin returned unparseable JSON: $@" }) if $@;
-		}
-
-		# Check the answer now rather than at the end: a junk value (an object,
-		# "GB<script>") is true, so it would stop the Whois fallback below and
-		# then be thrown away, leaving no country at all
-		my $v = $self->{_country};
-		if(defined($v) && (ref($v) || $v !~ /^[A-Za-z]{2}\z/)) {
-			if(!ref($v) && length($v) && ($v !~ /\D/)) {
-				$self->_warn({ warning => 'IP matches to a numeric country' });
-			} elsif(ref($v) || length($v)) {
-				$self->_warn({ warning => q{Discarding malformed country code '} . lc($v) . q{'} });
-			}
-			delete $self->{_country};
-		}
+	# Then the web services, in the order of geo_providers
+	unless($self->{_country}) {
+		$self->_resolve_country_via_web($ip);
 	}
 
 	# Last resort: Whois
@@ -2169,6 +2263,53 @@ sub country {
 	}
 
 	return $self->{_country};
+}
+
+# -- _resolve_country_via_web ----------------------------------------------
+# Purpose:      Ask each of the geo_providers until one names a country.
+# Entry:        $ip -- validated, untainted IP string.
+# Exit:         Sets $self->{_country} if a provider gave a two-letter code.
+# Side Effects: Network I/O; warns about a failed or junk answer.
+sub _resolve_country_via_web
+{
+	my ($self, $ip) = @_;
+
+	my @providers = @{$self->{_geo_providers}};
+	return unless(@providers);
+	return unless(eval { local $SIG{__DIE__}; require LWP::Simple::WithCache; require JSON::Parse; 1 });
+
+	for my $provider (@providers) {
+		my $name = $provider->{name};
+		(my $url = $provider->{url}) =~ s/\{ip\}/$ip/g;
+		$self->_debug("Look up $ip on $name");
+
+		# A timeout or connection error must not take down the request;
+		# try the next source instead
+		my $data = eval { local $SIG{__DIE__}; LWP::Simple::WithCache::get($url) };
+		$self->_warn({ warning => "$name lookup failed: $@" }) if $@;
+		next unless($data);
+
+		my $cc;
+		eval { local $SIG{__DIE__}; $cc = JSON::Parse::parse_json($data)->{$provider->{field}} };
+		$self->_warn({ warning => "$name returned unparseable JSON: $@" }) if $@;
+		next unless(defined($cc));
+
+		# Check the answer now rather than at the end of country(): a junk
+		# value (an object, "GB<script>") is true, so it would stop the
+		# fallbacks and then be thrown away, leaving no country at all.
+		# "XX" is how Cloudflare says it does not know.
+		if(!ref($cc) && ($cc =~ /^([A-Za-z]{2})\z/a)) {
+			next if(uc($1) eq 'XX');
+			$self->{_country} = $1;
+			return;
+		}
+		if(!ref($cc) && length($cc) && ($cc !~ /\D/)) {
+			$self->_warn({ warning => 'IP matches to a numeric country' });
+		} elsif(ref($cc) || length($cc)) {
+			$self->_warn({ warning => q{Discarding malformed country code '} . _printable(lc($cc)) . q{'} });
+		}
+	}
+	return;
 }
 
 # -- _resolve_country_via_whois ---------------------------------------------
