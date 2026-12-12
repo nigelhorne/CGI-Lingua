@@ -21,8 +21,6 @@ our $VERSION = '0.89';
 # Post-release roadmap (from the 0.87 gap analysis).
 #
 # Upstream services
-# TODO: Add a timeout option: a slow upstream holds the request for LWP's
-#	default of 180 seconds.
 #
 # Features
 # TODO: native_name() ("Francais" for French, in that language's script),
@@ -168,6 +166,10 @@ Readonly my $API_KEY_RE     => qr/^[A-Za-z0-9_\-]{1,128}\z/a;
 # the host, which names the provider in messages (the rest may hold an API key).
 Readonly my $PROVIDER_URL_RE   => qr{^https?://([A-Za-z0-9.\-\[\]:]+)/[^\s{}]*\{ip\}[^\s{}]*\z}a;
 Readonly my $PROVIDER_FIELD_RE => qr/^[A-Za-z0-9_\-]{1,64}(?:\.[A-Za-z0-9_\-]{1,64}){0,3}\z/a;
+
+# Seconds a web service may keep us waiting; LWP's own default is 180
+Readonly my $DEFAULT_TIMEOUT => 10;
+Readonly my $TIMEOUT_RE      => qr/^(\d{1,5}(?:\.\d{1,3})?|\.\d{1,3})\z/a;
 
 # Back-off after a service says we have asked too often: how long to stay away
 # when it does not say, and the longest we ever will (a hostile header or cache
@@ -567,6 +569,21 @@ Your key for the paid service of L<https://ip-api.com/>. C<'ip-api.com'> in
 C<timezone_providers> is then asked over HTTPS (at C<pro.ip-api.com>), with
 no request limit. It may hold letters, digits, C<-> and C<_>.
 
+=item * C<timeout> (optional, default 10)
+
+The number of seconds, which may be a fraction, that a web service in
+C<geo_providers> or C<timezone_providers> may keep CGI::Lingua waiting before
+it gives up and tries the next source. It is the time without any answer, as
+for L<LWP::UserAgent/timeout>, not a limit on the whole request.
+
+Like the other arguments it can be set by L<Object::Configure>, which
+B<replaces> the value given to C<new()>: with a config file, or with the
+environment variable C<CGI__Lingua__timeout>. A value that is not a positive
+number is ignored with a warning.
+
+It does not apply to Whois look-ups: L<Net::Whois::IP> and
+L<Net::Whois::IANA> use their own timeouts.
+
 =item * C<syslog> (optional)
 
 Passed on to the logging configuration.
@@ -597,6 +614,7 @@ The copy also keeps any answers that the original has already worked out
         geo_providers       => { type => 'string|arrayref', optional => 1 },
         timezone_providers  => { type => 'string|arrayref', optional => 1 },
         ip_api_key          => { type => 'string', optional => 1 },
+        timeout             => { type => 'number', optional => 1 },
         syslog              => { type => 'boolean|hashref', optional => 1 },
         debug               => { type => 'boolean', optional => 1 },
     }
@@ -666,6 +684,8 @@ It warns, and carries on, with:
         - an entry of geo_providers cannot be used
     "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"
         - an entry of timezone_providers cannot be used
+    "Ignoring timeout '...': not a positive number of seconds; using 10"
+        - timeout, from new() or Object::Configure, is not usable
 
 =head3 PSEUDOCODE
 
@@ -707,6 +727,9 @@ sub new
 			$params->{_timezone_providers} = _check_timezone_providers($params->{'timezone_providers'}, $params->{'logger'} || $class->{'logger'});
 		}
 		_check_ip_api_key($params->{'ip_api_key'});
+		if(defined($params->{'timeout'})) {
+			$params->{'timeout'} = _check_timeout($params->{'timeout'}, $params->{'logger'} || $class->{'logger'});
+		}
 		return bless { %{$class}, %{$params} }, ref($class);
 	}
 
@@ -803,6 +826,9 @@ sub new
 	my $geo_providers = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'});
 	my $tz_providers = _check_timezone_providers($params->{'timezone_providers'}, $params->{'logger'});
 	_check_ip_api_key($params->{'ip_api_key'});
+	# After Object::Configure, which may have set it from a file or the
+	# environment (as a string)
+	my $timeout = _check_timeout($params->{'timeout'}, $params->{'logger'});
 
 	my $self = bless {
 		%{$params},
@@ -813,6 +839,7 @@ sub new
 		_dont_use_ip     => $params->{dont_use_ip} || 0,
 		_geo_providers   => $geo_providers,
 		_timezone_providers => $tz_providers,
+		timeout          => $timeout,
 		_have_mmdb       => $GEO_UNKNOWN,
 		_have_ipcountry  => $GEO_UNKNOWN,
 		_have_geoip      => $GEO_UNKNOWN,
@@ -932,6 +959,30 @@ sub _check_ip_api_key
 	return if(!defined($key) || (!ref($key) && ($key eq '')));
 	Carp::croak('ip_api_key contains invalid characters') if(ref($key) || ($key !~ $API_KEY_RE));
 	return;
+}
+
+# -- _check_timeout --------------------------------------------------------
+# Purpose:      The number of seconds to wait for a web service.
+# Entry:        $value -- the timeout argument, which may come from a config
+#                         file or the environment; undef for the default
+#               $logger -- if any
+# Exit:         A positive number.
+# Side Effects: Warns about any other value and gives the default: a typo in a
+#               config file must not take down the request.
+sub _check_timeout
+{
+	my ($value, $logger) = @_;
+
+	return $DEFAULT_TIMEOUT unless(defined($value));
+	return $1 + 0 if(!ref($value) && ($value =~ $TIMEOUT_RE) && ($1 > 0));
+
+	my $msg = q{Ignoring timeout '} . _printable($value) . "': not a positive number of seconds; using $DEFAULT_TIMEOUT";
+	if(Scalar::Util::blessed($logger) && $logger->can('warn')) {
+		$logger->warn($msg);
+	} else {
+		Carp::carp($msg);
+	}
+	return $DEFAULT_TIMEOUT;
 }
 
 # -- _build_cache_key ----------------------------------------------------------
@@ -2373,6 +2424,12 @@ sub _resolve_country_via_web
 	return unless(@providers);
 	return unless(eval { local $SIG{__DIE__}; require LWP::Simple::WithCache; require JSON::Parse; 1 });
 
+	# LWP::Simple's user agent is shared with the whole program, so the
+	# timeout is only ours until this sub returns.  Checked again because the
+	# value can be changed after new().
+	no warnings 'once';
+	local $LWP::Simple::ua->{'timeout'} = _check_timeout($self->{'timeout'}, $self->{'logger'});
+
 	for my $provider (@providers) {
 		my $name = $provider->{name};
 		(my $url = $provider->{url}) =~ s/\{ip\}/$ip/g;
@@ -2997,6 +3054,8 @@ sub _resolve_time_zone_via_web
 			# env_proxy: as LWP::Simple, honour http_proxy and friends
 			$_throttled_ua ||= LWP::UserAgent::Throttled->new(agent => __PACKAGE__ . "/$VERSION", env_proxy => 1);
 			$_throttled_ua->throttle({ lc($host) => $throttle }) if($throttle);
+			# Shared by every object, so set for each request
+			$_throttled_ua->timeout(_check_timeout($self->{'timeout'}, $self->{'logger'}));
 			$_throttled_ua->get($url);
 		};
 		unless($response) {

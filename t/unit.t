@@ -151,6 +151,7 @@ my %LEDGER = map { $_ => 1 } (
 	'time_zone: warn "... rate limit reached; not asking it for N seconds"',
 	'new: croak "timezone_providers must be an array ref or a provider name"',
 	'new: croak "ip_api_key contains invalid characters"',
+	q{new: warn "Ignoring timeout '...': not a positive number of seconds; using 10"},
 	q{new: warn "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"},
 	'time_zone: warn "JSON::Parse is absent; cannot read ip-api.com answers"',
 	'time_zone: warn "ip-api.com lookup failed: ..."',
@@ -1338,6 +1339,30 @@ subtest 'ledger time_zone: the request limit is reached' => sub {
 	ok($spy->logged('warn', qr/^ip-api\.com rate limit reached; not asking it for 45 seconds$/), 'exact warning');
 	_hit('time_zone: warn "... rate limit reached; not asking it for N seconds"');
 	_unmock_all();
+};
+
+subtest 'ledger new: timeout, and Object::Configure overriding it' => sub {
+	local %ENV = ();
+	is(CGI::Lingua->new(supported => ['en'])->{timeout}, 10, 'default');
+	is(CGI::Lingua->new(supported => ['en'], timeout => '2.5')->{timeout}, 2.5, 'a fraction');
+
+	for my $bad (0, -1, 'soon', '', '5s', "5\n", [ 5 ]) {
+		my @log;
+		is(CGI::Lingua->new(supported => ['en'], logger => \@log, timeout => $bad)->{timeout}, 10, 'unusable value');
+		ok((grep { $_->{message} =~ /^Ignoring timeout '.*': not a positive number of seconds; using 10$/s } @log), 'exact warning');
+	}
+	_hit(q{new: warn "Ignoring timeout '...': not a positive number of seconds; using 10"});
+
+	{
+		local $ENV{CGI__Lingua__timeout} = '3';
+		is(CGI::Lingua->new(supported => ['en'], timeout => 20)->{timeout}, 3, 'the environment replaces the argument');
+	}
+	require File::Temp;
+	my $config = File::Temp->new(SUFFIX => '.yml');
+	print {$config} "---\nCGI__Lingua:\n  timeout: 4\n";
+	close $config;
+	is(CGI::Lingua->new(supported => ['en'], timeout => 20, config_file => $config->filename())->{timeout},
+		4, 'so does a config file');
 };
 
 subtest 'ledger new: time_zone() arguments that cannot be used' => sub {

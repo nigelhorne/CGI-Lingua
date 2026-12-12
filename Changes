@@ -6,12 +6,15 @@ Revision history for CGI-Lingua
 	  more; it asks https://country.is/ instead, so that service is now sent
 	  the visitor's IP address.  Pass geo_providers => [] to ask no web
 	  service
+	- Web services are given 10 seconds to answer, not LWP's 180; see the
+	  timeout argument to new()
 	- time_zone() asks its web service with LWP::UserAgent::Throttled, now a
 	  prerequisite, instead of LWP::Simple::WithCache or LWP::Simple, so
 	  answers are no longer cached on disc; give new() a cache
 	[ Enhancement ]
 	- New geo_providers argument to new(): choose the web services that
 	  country() asks, including your own
+	- New timeout argument to new()
 	- New timezone_providers argument to new(), and ip_api_key to use
 	  ip-api.com over HTTPS
 	- time_zone() keeps within the service's request limit, backs off when

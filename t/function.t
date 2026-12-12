@@ -2390,6 +2390,56 @@ subtest 'time_zone: requests really are spaced by LWP::UserAgent::Throttled' => 
 	_reset_mocks();
 };
 
+subtest 'timeout: reaches both user agents, and LWP::Simple gets its own back' => sub {
+	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSONP;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	no warnings 'once';
+	my $before = $LWP::Simple::ua->timeout();
+
+	my @seen;
+	{
+		local $SIG{__WARN__} = sub { };	# get($) has a prototype
+		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { push @seen, $LWP::Simple::ua->timeout(); undef });
+	}
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+		sub { push @seen, $_[0]->timeout(); HTTP::Response->new(404) });
+
+	for my $timeout (7, 3) {	# the second object must not keep the first's
+		my ($l) = _spied_obj(timeout => $timeout);
+		$l->{_have_mmdb} = $l->{_have_ipcountry} = $l->{_have_geoip} = $l->{_have_geoipfree} = $GEO_ABSENT;
+		$l->country();
+		$l->time_zone();
+	}
+	is_deeply(\@seen, [ 7, 7, 3, 3 ], 'country() and time_zone() use it');
+	is($LWP::Simple::ua->timeout(), $before, "LWP::Simple's own timeout is restored");
+	_reset_mocks();
+};
+
+subtest 'timeout: a service that never answers is given up on' => sub {
+	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSONP;
+	require IO::Socket::INET;
+	require Time::HiRes;
+	# Listens but never accepts: the connection opens and nothing comes back
+	my $silent = IO::Socket::INET->new(Listen => 5, LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp')
+		or plan(skip_all => "cannot listen on 127.0.0.1: $!");
+	my $url = 'http://127.0.0.1:' . $silent->sockport() . '/{ip}';
+
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	Test::Mockingbird::restore_all();	# real requests, to this machine only
+	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
+
+	my ($l, $spy) = _spied_obj(timeout => 1, timezone_providers => [ { url => $url, field => 'tz' } ]);
+	$l->{_have_mmdb} = $l->{_have_geoip} = $GEO_ABSENT;
+	my $start = [ Time::HiRes::gettimeofday() ];
+	ok(!defined($l->time_zone()), 'no zone');
+	cmp_ok(Time::HiRes::tv_interval($start), '<', 8, 'gave up long before 180 seconds');
+	ok((grep { /^127\.0\.0\.1:\d+ lookup failed: .*timeout/i } $spy->messages('warn')), 'timeout warned')
+		or diag(explain([ $spy->messages('warn') ]));
+	_reset_mocks();
+};
+
 # -- _load_mmdb / _mmdb_record -------------------------------------------------
 
 # A stand-in for IP::Geolocation::MMDB / MaxMind::DB::Reader: answers from a
