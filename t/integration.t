@@ -22,6 +22,8 @@ use warnings;
 use CHI;
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 use Test::Returns qw(returns_ok);
@@ -69,10 +71,21 @@ _block_network();
 
 # -- Shared helpers ------------------------------------------------------------
 
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
+
 sub _block_network {
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef })
 		if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 sub _obj {
@@ -776,14 +789,13 @@ Readonly my %CFG => (
 	ip_private       => '10.1.2.3',
 	ip_mapped        => '::ffff:8.8.8.8',
 	ip_v6            => '2001:db8::1',
-	zone_withcache   => 'Europe/London',
-	zone_simple      => 'Asia/Tokyo',
+	zone_web         => 'Europe/London',
 	zone_local       => 'Europe/Paris',
 	latency          => 0.5,	# seconds of injected upstream delay
 	latency_slack    => 1.5,	# allowed overhead on top of one delay
 	big_payload      => 1_000_000,
 	geo_modules      => [qw(IP::Country::Fast Geo::IP Geo::IPfree LWP::Simple::WithCache JSON::Parse)],
-	tz_modules       => [qw(LWP::Simple::WithCache LWP::Simple JSON::Parse)],
+	tz_modules       => [qw(LWP::UserAgent::Throttled JSON::Parse)],
 	child_marker     => 'CHILD-JSON: ',
 );
 
@@ -830,11 +842,16 @@ my %have = map { my $m = $_; ($m => (eval "require $m; 1" ? 1 : 0)) } @{$cfg->{p
 			$called{'country.is'}++;
 			return $canned{web_raw} // JSON::PP::encode_json({ country => $canned{'country.is'} });
 		}
-		$called{"ip-api via $via"}++;
-		return JSON::PP::encode_json({ timezone => $canned{"zone $via"} });
+		return undef;
 	};
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { $web->('WithCache', $_[0]) }) if $have{'LWP::Simple::WithCache'};
-	Test::Mockingbird::mock('LWP::Simple', 'get', sub { $web->('Simple', $_[0]) }) if $have{'LWP::Simple'};
+	if($have{'LWP::UserAgent::Throttled'}) {
+		require HTTP::Response;
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub {
+			$called{'ip-api'}++;
+			return HTTP::Response->new(200, 'OK', [], JSON::PP::encode_json({ timezone => $canned{zone} }));
+		});
+	}
 	require Net::Whois::IP;
 	require Net::Whois::IANA;
 	Test::Mockingbird::mock('Net::Whois::IP', 'whoisip_query', sub { $called{whois}++; return { Country => $canned{whois} } });
@@ -962,17 +979,16 @@ subtest 'optional matrix: country() source order over every geo-module combinati
 	}
 };
 
-subtest 'optional matrix: time_zone() over every LWP / JSON::Parse combination' => sub {
-	# Strategy: the POD promises ip-api.com through LWP::Simple::WithCache,
-	# else LWP::Simple, both needing JSON::Parse; otherwise undef and a
-	# warning naming what is missing.  Geo::IP is hidden so a host GeoIP.dat
-	# cannot answer first.
+subtest 'optional matrix: time_zone() over every LWP::UserAgent::Throttled / JSON::Parse combination' => sub {
+	# Strategy: the POD promises ip-api.com through LWP::UserAgent::Throttled
+	# with JSON::Parse; otherwise undef and a warning naming what is missing.
+	# Geo::IP is hidden so a host GeoIP.dat cannot answer first.
 	my @mods = @{$CFG{tz_modules}};
 	for my $subset (_subsets(@mods)) {
 		my @hidden = @mods[@{$subset}];
 		my $report = _child([ @hidden, 'Geo::IP' ], {
 			probe     => \@mods,
-			canned    => { 'zone WithCache' => $CFG{zone_withcache}, 'zone Simple' => $CFG{zone_simple} },
+			canned    => { zone => $CFG{zone_web} },
 			supported => ['en'],
 			runs      => [ { env => { REMOTE_ADDR => $CFG{ip_public} }, calls => ['time_zone'] } ],
 		});
@@ -985,17 +1001,13 @@ subtest 'optional matrix: time_zone() over every LWP / JSON::Parse combination' 
 		my %have = %{$report->{have}};
 		my $run = $report->{runs}[0];
 		my $tz = $run->{result}{time_zone};
-		if($have{'LWP::Simple::WithCache'} && $have{'JSON::Parse'}) {
-			is($tz, $CFG{zone_withcache}, "$label: LWP::Simple::WithCache used");
-		} elsif($have{'LWP::Simple'} && $have{'JSON::Parse'}) {
-			is($tz, $CFG{zone_simple}, "$label: falls back to LWP::Simple");
+		if($have{'LWP::UserAgent::Throttled'} && $have{'JSON::Parse'}) {
+			is($tz, $CFG{zone_web}, "$label: zone from the web service");
 		} else {
 			ok(!defined($tz), "$label: undef, not a croak");
-			# No LWP at all is reported first; JSON::Parse is blamed only when
-			# an LWP module was there to fetch the answer
-			my $expect = ($have{'LWP::Simple::WithCache'} || $have{'LWP::Simple'})
+			my $expect = $have{'LWP::UserAgent::Throttled'}
 				? qr/^JSON::Parse is absent; cannot read ip-api\.com answers /
-				: qr/^LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api\.com /;
+				: qr/^LWP::UserAgent::Throttled is absent; /;
 			ok((grep { $_ =~ $expect } @{$run->{warnings}}), "$label: warning names the missing module")
 				or diag(explain($run->{warnings}));
 		}
@@ -1322,7 +1334,10 @@ subtest 'sabotage: ip-api.com timeout, garbage and hostile answers' => sub {
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 		my $l = _spied_obj(supported => ['en']);
 		$l->{_have_geoip} = 0;
-		_set_get($get);
+		{
+			local $SIG{__WARN__} = sub { };
+			Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', _tz_answer($get));
+		}
 		my $tz;
 		lives_ok { $tz = $l->time_zone() } "$why: lives";
 		ok(!defined($tz), "$why: undef");

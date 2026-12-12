@@ -12,6 +12,8 @@ use warnings;
 use CHI;
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 
@@ -49,11 +51,22 @@ Readonly my $LANG_DE    => 'de';
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
+
 sub _block_network {
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	if($HAS_LWP_CACHE) {
 		local $SIG{__WARN__} = sub {};
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 	}
 }
 
@@ -996,73 +1009,32 @@ subtest 'time_zone: Geo::IP sentinel check (NUM_BOUNDARY_1449_27_!=, NUM_BOUNDAR
 	}
 };
 
-subtest 'time_zone: LWP::Simple::WithCache JSON path (COND_INV_1456_3, COND_INV_1457_4, COND_INV_1462_5)' => sub {
-	# Kill COND_INV_1456: unless($self->{_timezone}) → TRUE (not yet set) → tries LWP.
-	# Kill COND_INV_1457: if(eval { require LWP::Simple::WithCache }) → TRUE.
-	# Kill COND_INV_1462: if(my $data = LWP::get(...)) → TRUE when data returned.
+subtest 'time_zone: web service JSON path' => sub {
 	SKIP: {
-		skip 'LWP::Simple::WithCache or JSON::Parse not installed', 2
-			unless $HAS_LWP_CACHE && $HAS_JSON;
+		skip 'JSON::Parse not installed', 1 unless $HAS_JSON;
 
 		local %ENV = (REMOTE_ADDR => $IP_PUBLIC);
 		my $l = _obj([$LANG_EN]);
 		$l->{_have_geoip} = $GEO_ABSENT;
-
-		{
-			local $SIG{__WARN__} = sub {};
-			Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-				sub { '{"timezone":"America/New_York"}' });
-		}
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+			_tz_answer(sub { '{"timezone":"America/New_York"}' }));
 		my $tz = $l->time_zone();
-		{
-			local $SIG{__WARN__} = sub {};
-			Test::Mockingbird::restore_all();
-		}
-		_block_network();
-
-		is($tz, 'America/New_York', 'LWP::WithCache JSON timezone (1456, 1457, 1462)');
-	}
-};
-
-subtest 'time_zone: LWP::Simple fallback when WithCache unavailable (COND_INV_1471_5)' => sub {
-	# Kill COND_INV_1471: if(my $data = LWP::Simple::get(...)) when data returned.
-	# This path is only reached when LWP::Simple::WithCache is unavailable.
-	SKIP: {
-		skip 'LWP::Simple or JSON::Parse not installed', 2 unless $HAS_LWP && $HAS_JSON;
-
-		local %ENV = (REMOTE_ADDR => $IP_PUBLIC);
-		my $l = _obj([$LANG_EN]);
-		$l->{_have_geoip} = $GEO_ABSENT;
-
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-			sub { die "unavailable\n" });
-		Test::Mockingbird::mock('LWP::Simple', 'get',
-			sub { '{"timezone":"Europe/London"}' });
-
-		my $tz;
-		eval { $tz = $l->time_zone() };
 		Test::Mockingbird::restore_all();
 		_block_network();
 
-		# Either it returned the timezone via LWP::Simple, or it croaked
-		# because WithCache is installed but we forced it to fail.
-		# Just verify no unexpected crash.
-		ok(1, 'LWP::Simple fallback path does not crash (COND_INV_1471)');
-		diag("tz=$tz") if $ENV{TEST_VERBOSE} && defined $tz;
+		is($tz, 'America/New_York', 'zone from the JSON answer');
 	}
 };
 
 subtest 'time_zone: logger called on network failure (COND_INV_1476_5)' => sub {
 	# Kill COND_INV_1476: if(my $logger = $self->{logger}) → TRUE when logger set.
 	# Mutant (unless): calls logger only when logger ABSENT → croak with no log.
-	# This path fires when neither LWP::Simple::WithCache nor LWP::Simple available.
 	local %ENV = (REMOTE_ADDR => $IP_PUBLIC);
 	my $l = _obj([$LANG_EN]);
 	$l->{_have_geoip} = $GEO_ABSENT;
 
-	# Mock both LWP modules to raise exceptions, simulating unavailability.
-	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { die "no lwp\n" });
-	Test::Mockingbird::mock('LWP::Simple', 'get', sub { die "no lwp\n" });
+	# A request that dies must not take down the caller
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { die "no network\n" });
 
 	my @errors;
 	$l->{logger} = bless {}, 'SpyLogger2';
@@ -1107,8 +1079,8 @@ subtest 'time_zone: warns and returns undef when tz undetermined (COND_INV_1493_
 	# Force empty JSON response → _timezone stays undef.
 	{
 		local $SIG{__WARN__} = sub {};
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-			sub { '{"timezone":null}' });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+			_tz_answer(sub { '{"timezone":null}' }));
 	}
 	my $tz = eval { $l->time_zone() };
 	{

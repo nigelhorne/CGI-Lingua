@@ -6,9 +6,16 @@ Revision history for CGI-Lingua
 	  more; it asks https://country.is/ instead, so that service is now sent
 	  the visitor's IP address.  Pass geo_providers => [] to ask no web
 	  service
+	- time_zone() asks its web service with LWP::UserAgent::Throttled, now a
+	  prerequisite, instead of LWP::Simple::WithCache or LWP::Simple, so
+	  answers are no longer cached on disc; give new() a cache
 	[ Enhancement ]
 	- New geo_providers argument to new(): choose the web services that
 	  country() asks, including your own
+	- New timezone_providers argument to new(), and ip_api_key to use
+	  ip-api.com over HTTPS
+	- time_zone() keeps within the service's request limit, backs off when
+	  it is reached, and saves answers in the cache
 	[ Bug Fixes ]
 	- A cache without get() and set() methods is ignored with a warning;
 	  with Object::Configure 0.27, new() died

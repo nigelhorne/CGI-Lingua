@@ -16,7 +16,7 @@ CGI::Lingua - Create a multilingual web page
 
 ## Version
 
-Version 0.88
+Version 0.89
 
 ## Synopsis
 
@@ -197,7 +197,8 @@ If nothing matches, ["language"](#language) returns the string `'Unknown'`.
 - 3. A local database: a MaxMind GeoIP2 or GeoLite2 database (see
 ["@CGI::Lingua::GEOIP2\_MMDB"](#cgi-lingua-geoip2_mmdb)), then [IP::Country](https://metacpan.org/pod/IP%3A%3ACountry), then [Geo::IP](https://metacpan.org/pod/Geo%3A%3AIP), then
 [Geo::IPfree](https://metacpan.org/pod/Geo%3A%3AIPfree), if they are installed.
-- 4. The geoplugin.net web service.
+- 4. The web services in `geo_providers` (by default [https://country.is/](https://country.is/));
+see ["new"](#new).
 - 5. A Whois look-up ([Net::Whois::IP](https://metacpan.org/pod/Net%3A%3AWhois%3A%3AIP), then [Net::Whois::IANA](https://metacpan.org/pod/Net%3A%3AWhois%3A%3AIANA)).
 
 Steps 3 to 5 use the visitor's IP address from `REMOTE_ADDR`.
@@ -290,6 +291,53 @@ The arguments are:
     When true, CGI::Lingua never guesses the language from the visitor's
     IP address.
 
+- `geo_providers` (optional)
+
+    The web services that ["country"](#country) asks, in order, when no local database
+    answers. Each entry is one of:
+
+    - `'country.is'`, the built-in client for [https://country.is/](https://country.is/):
+    free, over HTTPS, with no API key and no quota, but limited to 10 requests
+    a second from your server.
+    - A hash reference `{ url => ..., field => ... }` for any other
+    service that answers with a JSON object. `url` is an `http` or `https` URL
+    in which `{ip}`, somewhere after the host name, stands for the visitor's
+    address. `field` is the name of the member holding the two-letter
+    country code; use dots to reach into nested objects (`'location.country'`).
+
+    The default is `['country.is']`. A single name may be given without the
+    array. An empty list means that no web service is asked; a Whois look-up is
+    still made. An entry that is neither of the above is dropped with a warning.
+
+    **Privacy:** each service in the list is sent the visitor's IP address.
+
+    ```perl
+    CGI::Lingua->new(supported => ['en'], geo_providers => []); # none
+    CGI::Lingua->new(supported => ['en'], geo_providers => [
+        { url => 'http://localhost:8080/{ip}', field => 'country' },    # self-hosted
+        'country.is',
+    ]);
+    ```
+
+- `timezone_providers` (optional)
+
+    The web services that ["time\_zone"](#time_zone) asks, in order, when no local database
+    answers. The entries are as for `geo_providers`, with `field` naming the
+    member that holds the IANA time zone name. The built-in names are:
+
+    - `'ip-api.com'` (the default): free for non-commercial use, plain
+    HTTP, at most 45 requests a minute. See `ip_api_key` for HTTPS.
+    - `'country.is'`: free, over HTTPS, at most 10 requests a second.
+
+    An empty list means that no web service is asked.
+    **Privacy:** each service in the list is sent the visitor's IP address.
+
+- `ip_api_key` (optional)
+
+    Your key for the paid service of [https://ip-api.com/](https://ip-api.com/). `'ip-api.com'` in
+    `timezone_providers` is then asked over HTTPS (at `pro.ip-api.com`), with
+    no request limit. It may hold letters, digits, `-` and `_`.
+
 - `syslog` (optional)
 
     Passed on to the logging configuration.
@@ -316,6 +364,9 @@ The copy also keeps any answers that the original has already worked out
     logger              => { type => 'object|arrayref|hashref|string', optional => 1 },
     info                => { type => 'object', can => 'lang', optional => 1 },
     dont_use_ip         => { type => 'boolean', optional => 1 },
+    geo_providers       => { type => 'string|arrayref', optional => 1 },
+    timezone_providers  => { type => 'string|arrayref', optional => 1 },
+    ip_api_key          => { type => 'string', optional => 1 },
     syslog              => { type => 'boolean|hashref', optional => 1 },
     debug               => { type => 'boolean', optional => 1 },
 }
@@ -370,17 +421,29 @@ my $l = CGI::Lingua->new({
     - new() was called as a function, with arguments
 "info must be an object with a lang() method"
     - info is not an object, or has neither lang() nor AUTOLOAD
+"geo_providers must be an array ref or a provider name"
+    - geo_providers is a reference, but not to an array
+"timezone_providers must be an array ref or a provider name"
+    - timezone_providers is a reference, but not to an array
+"ip_api_key contains invalid characters"
+    - ip_api_key is not a string of letters, digits, - and _
 ```
 
 It warns, and carries on, with:
 
 ```
+"Ignoring cache: it must be an object with get() and set() methods"
+    - cache is not an object, or is missing one of them
 "Ignoring '...' in the supported list: not a language code"
     - an entry of the supported list is not a language tag
 "Cache get failed: ..."
     - the cache died while looking up saved answers
 "Discarding malformed cache entry for ..."
     - the saved answers were not in the shape CGI::Lingua writes
+"Ignoring ... in geo_providers: not a known provider or a { url, field } hash"
+    - an entry of geo_providers cannot be used
+"Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"
+    - an entry of timezone_providers cannot be used
 ```
 
 #### Pseudocode
@@ -696,11 +759,10 @@ every look-up goes over the network, so please use a `cache` (see ["new"](#new))
 
 The answer is remembered, so a second call on the same object is fast.
 
-Note that as of October 2026 geoplugin.net, one of the remote
-fallbacks, no longer has a free tier: it answers with an HTTP 403 and
-a "please upgrade to a paid plan" message, which contains no country
-code, so the lookup falls through to Whois.
-The geoplugin.net code is kept in case that changes.
+The web services asked are set by the `geo_providers` argument of ["new"](#new).
+They need [LWP::Simple::WithCache](https://metacpan.org/pod/LWP%3A%3ASimple%3A%3AWithCache) and [JSON::Parse](https://metacpan.org/pod/JSON%3A%3AParse).
+An `XX` answer ("not known") is treated as no answer.
+Earlier versions asked geoplugin.net, which no longer has a free tier.
 
 Legacy MaxMind `GeoIP.dat` databases, as used by [Geo::IP](https://metacpan.org/pod/Geo%3A%3AIP), are no
 longer updated (Debian's `geoip-database` package is frozen at
@@ -754,9 +816,9 @@ These are warnings. `country()` does not die.
 "X.X.X.X isn't a valid IP address"
 "cache contains a numeric country: N"
 "IP matches to a numeric country"
-"geoplugin returned unparseable JSON: ..."
+"... returned unparseable JSON: ..." (naming the web service)
 "Discarding malformed country code '...'"
-"geoplugin lookup failed: ..."
+"... lookup failed: ..." (naming the web service)
 "Cache get failed: ...", "Cache set failed: ...", "Cache remove failed: ..."
 "Discarding malformed cache entry for ..."
 "Can't open ... with Geo::IP; not using it"
@@ -785,8 +847,8 @@ These are debug messages, sent only to the logger:
 8. Try IP::Country::Fast (local DB)
 9. Try Geo::IP (local DB)
 10. Try Geo::IPfree (local DB, skip $BROKEN_GEOIPFREE)
-11. Try geoplugin.net JSON API (LWP::Simple::WithCache;
-    no free tier as of October 2026, so normally yields nothing)
+11. Try each of geo_providers in turn (LWP::Simple::WithCache
+    and JSON::Parse)
 12. Last resort: Net::Whois::IP then Net::Whois::IANA
 13. Sanitise: discard numeric, normalise HK->CN, handle EU special case,
     discard anything that is not two lower-case letters
@@ -863,8 +925,17 @@ for example `'Europe/London'` or `'America/New_York'`.
 
 When `REMOTE_ADDR` is set, it uses a MaxMind GeoIP2 or GeoLite2 City database
 (see ["@CGI::Lingua::GEOIP2\_MMDB"](#cgi-lingua-geoip2_mmdb)), then [Geo::IP](https://metacpan.org/pod/Geo%3A%3AIP), if a database is installed,
-and otherwise asks the ip-api.com web service (this needs
-[LWP::Simple::WithCache](https://metacpan.org/pod/LWP%3A%3ASimple%3A%3AWithCache) or [LWP::Simple](https://metacpan.org/pod/LWP%3A%3ASimple), and [JSON::Parse](https://metacpan.org/pod/JSON%3A%3AParse)).
+and otherwise asks the web services in the `timezone_providers` argument of
+["new"](#new) (by default ip-api.com; this needs [LWP::UserAgent::Throttled](https://metacpan.org/pod/LWP%3A%3AUserAgent%3A%3AThrottled) and
+[JSON::Parse](https://metacpan.org/pod/JSON%3A%3AParse), and [LWP::Protocol::https](https://metacpan.org/pod/LWP%3A%3AProtocol%3A%3Ahttps) for an `https` service).
+
+**Request limits.** Requests to a built-in service are spaced to stay within
+its limit, so a process that looks up several visitors in quick succession
+waits, up to 1.4 seconds for ip-api.com. If a service says that its limit is
+reached (HTTP status 429, or ip-api.com's `X-Rl: 0`), it is not asked again
+until the time it gives, and never for more than an hour. Give a `cache` to
+["new"](#new) so that this, and each answer (for an hour), is shared between
+processes; this matters for CGI scripts, where every request is a new process.
 
 When `REMOTE_ADDR` is not set (for example on the command line),
 it returns the time zone of the computer that runs the program.
@@ -904,12 +975,15 @@ These are warnings. `time_zone()` does not die.
 ```
 "Couldn't determine the timezone"
 "X.X.X.X isn't a valid IP address"
-"LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com"
-"JSON::Parse is absent; cannot read ip-api.com answers"
-"ip-api.com returned unparseable JSON: ..."
+"LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web"
+"JSON::Parse is absent; cannot read ... answers" (naming the service)
+"... returned unparseable JSON: ..."
+"... rate limit reached; not asking it for N seconds"
 "DateTime::TimeZone::Local failed: ..."
 "Discarding malformed timezone '...'"
-"ip-api.com lookup failed: ..."
+"... lookup failed: ..."
+"Cache get failed: ...", "Cache set failed: ..."
+"Discarding malformed cache entry for ..."
 "Can't open ... with IP::Geolocation::MMDB or MaxMind::DB::Reader; not using it"
 ```
 
@@ -921,10 +995,9 @@ These are warnings. `time_zone()` does not die.
    a. Untaint and validate the IP
    b. Try location/time_zone in a GeoIP2 / GeoLite2 City .mmdb (local DB)
    c. Try Geo::IP->time_zone() (local DB)
-   d. Try LWP::Simple::WithCache + JSON::Parse against ip-api.com
-   e. Fall back to LWP::Simple + JSON::Parse against ip-api.com
-   f. Warn and return undef if neither LWP variant, or JSON::Parse,
-      is installed (the warning names the missing module)
+   d. Return the zone saved in the cache for this address, if any
+   e. Ask each of timezone_providers in turn with
+      LWP::UserAgent::Throttled, skipping one that is backing off
 3. If REMOTE_ADDR is absent (local/CLI mode):
    a. Read /etc/timezone if readable
    b. Fall back to DateTime::TimeZone::Local->TimeZone()->name()
@@ -1672,7 +1745,7 @@ where CC2↑ is CC2 in upper case, and canon(::ffff:a.b.c.d) = a.b.c.d.
 ├───────────────────────────────────────────────────────────────
 │ timezone ≠ ⊥ ⇒ result! = timezone
 │ timezone = ⊥ ∧ env?.REMOTE_ADDR ≠ ⊥ ⇒
-│     result! = first ⊥-free of ⟨ mmdb_tz(ip), geoip_tz(ip), ipapi_tz(ip) ⟩
+│     result! = first ⊥-free of ⟨ mmdb_tz(ip), geoip_tz(ip), web_tz(ip) ⟩
 │ timezone = ⊥ ∧ env?.REMOTE_ADDR = ⊥ ⇒
 │     result! = first ⊥-free of ⟨ etc_timezone, local_tz ⟩
 │ result! ∉ ZONE ⇒ result! = ⊥

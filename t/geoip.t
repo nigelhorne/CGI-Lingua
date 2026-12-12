@@ -21,6 +21,8 @@
 use strict;
 use warnings;
 
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Needs 'Geo::IP';
 use Test::Mockingbird;
@@ -41,6 +43,7 @@ my $geoip = Geo::IP->open($dat, 0)
 my $HAS_LWP = eval { require LWP::Simple::WithCache; 1 } ? 1 : 0;
 Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef }) if $HAS_LWP;
+Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 
 # Long-standing allocations: Google DNS, RIPE NCC, University of Tokyo
 my %STABLE = (

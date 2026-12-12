@@ -18,6 +18,8 @@ use CHI;
 use File::Spec;
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 use Test::Returns qw(returns_ok returns_is);
@@ -73,6 +75,7 @@ Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 if($HAS_LWP) {
 	local $SIG{__WARN__} = sub { };	# get($) has a prototype; the mock does not
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 # -- API ledger ---------------------------------------------------------------
@@ -144,7 +147,11 @@ my %LEDGER = map { $_ => 1 } (
 	# time_zone()
 	q{time_zone: warn "Couldn't determine the timezone"},
 	q{time_zone: warn "X isn't a valid IP address"},
-	'time_zone: warn "LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com"',
+	'time_zone: warn "LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web"',
+	'time_zone: warn "... rate limit reached; not asking it for N seconds"',
+	'new: croak "timezone_providers must be an array ref or a provider name"',
+	'new: croak "ip_api_key contains invalid characters"',
+	q{new: warn "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"},
 	'time_zone: warn "JSON::Parse is absent; cannot read ip-api.com answers"',
 	'time_zone: warn "ip-api.com lookup failed: ..."',
 	'time_zone: warn "ip-api.com returned unparseable JSON: ..."',
@@ -175,6 +182,16 @@ my %SKIPPED;
 # Every key the ledger started with, so a typo in a _hit() call is caught
 # instead of silently leaving the real entry unticked.
 my %KNOWN = %LEDGER;
+
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
 
 sub _hit {
 	my $key = shift;
@@ -602,6 +619,7 @@ subtest 'country: GEOIP_COUNTRY_CODE invalid code ignored with warning' => sub {
 	# Restore the global network block mock after restore_all.
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: HTTP_CF_IPCOUNTRY valid code returned as lowercase' => sub {
@@ -657,6 +675,7 @@ subtest 'country: malformed IP warns and returns undef' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: public IP resolved via IP::Country returns lowercase code' => sub {
@@ -672,6 +691,7 @@ subtest 'country: public IP resolved via IP::Country returns lowercase code' => 
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: result stored in cache for public IP' => sub {
@@ -690,6 +710,7 @@ subtest 'country: result stored in cache for public IP' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: HK remapped to CN (legacy Whois behaviour)' => sub {
@@ -706,6 +727,7 @@ subtest 'country: HK remapped to CN (legacy Whois behaviour)' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: cached value returned on second call without re-lookup' => sub {
@@ -726,6 +748,7 @@ subtest 'country: cached value returned on second call without re-lookup' => sub
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: HTTP_CF_IPCOUNTRY invalid format warns and falls through' => sub {
@@ -741,6 +764,7 @@ subtest 'country: HTTP_CF_IPCOUNTRY invalid format warns and falls through' => s
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 # -- locale() -----------------------------------------------------------------
@@ -766,6 +790,7 @@ subtest 'locale: returns Locale::Object::Country for well-known country code' =>
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'locale: returns undef when no country can be determined' => sub {
@@ -800,6 +825,7 @@ subtest 'locale: GEOIP_COUNTRY_CODE invalid code not used' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'locale: cached _locale returned immediately on second call' => sub {
@@ -835,6 +861,7 @@ subtest 'time_zone: malformed REMOTE_ADDR warns and returns undef' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'time_zone: ip-api JSON response parsed into timezone string' => sub {
@@ -847,8 +874,8 @@ subtest 'time_zone: ip-api JSON response parsed into timezone string' => sub {
 		return;
 	}
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
-	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-		sub { '{"timezone":"Europe/London"}' });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+		_tz_answer(sub { '{"timezone":"Europe/London"}' }));
 	my $l = _obj([$LANG{EN}]);
 	$l->{_have_geoip} = 0;    # GEO_ABSENT - force the ip-api.com branch
 	my $tz = $l->time_zone();
@@ -857,6 +884,7 @@ subtest 'time_zone: ip-api JSON response parsed into timezone string' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 # -- Cross-method integration --------------------------------------------------
@@ -920,6 +948,7 @@ subtest 'integration: country mocked via IP::Country, language from header' => s
 	{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 # =============================================================================
@@ -981,6 +1010,7 @@ sub _mock_get {
 	my $body = shift;
 	local $SIG{__WARN__} = sub { };
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { $body });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', _tz_answer(sub { $body }));
 }
 
 sub _unmock_all {
@@ -988,6 +1018,7 @@ sub _unmock_all {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef }) if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 sub _web_json { JSON::PP::encode_json({ country => $_[0] }) }
@@ -1282,18 +1313,45 @@ subtest 'ledger time_zone: DateTime::TimeZone::Local fails' => sub {
 	_unmock_all();
 };
 
-subtest 'ledger time_zone: no LWP module installed' => sub {
+subtest 'ledger time_zone: no LWP::UserAgent::Throttled' => sub {
 	# require cannot be mocked, so run a child perl in which
-	# Test::Without::Module hides both LWP modules.
-	my $key = 'time_zone: warn "LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com"';
+	# Test::Without::Module hides the module
+	my $key = 'time_zone: warn "LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web"';
 	unless($HAS_NO_MOD) {
 		_cannot_reach($key, 'Test::Without::Module not installed');
 		plan(skip_all => $SKIPPED{$key});
 	}
-	my $out = _time_zone_child(qw(LWP::Simple::WithCache LWP::Simple));
+	my $out = _time_zone_child('LWP::UserAgent::Throttled');
 	like($out, qr/^RESULT: undef$/m, 'undef returned, no croak');
-	like($out, qr/^WARN: LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api\.com /m, 'exact warning');
+	like($out, qr/^WARN: LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web /m, 'exact warning');
 	_hit($key);
+};
+
+subtest 'ledger time_zone: the request limit is reached' => sub {
+	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+		sub { HTTP::Response->new(429, 'Too Many Requests', [ 'X-Ttl' => 45 ]) });
+	my ($l, $spy) = _spied(['en']);
+	$l->{_have_geoip} = 0;
+	ok(!defined($l->time_zone()), 'undef');
+	ok($spy->logged('warn', qr/^ip-api\.com rate limit reached; not asking it for 45 seconds$/), 'exact warning');
+	_hit('time_zone: warn "... rate limit reached; not asking it for N seconds"');
+	_unmock_all();
+};
+
+subtest 'ledger new: time_zone() arguments that cannot be used' => sub {
+	local %ENV = ();
+	throws_ok { CGI::Lingua->new(supported => ['en'], timezone_providers => {}) }
+		qr/^timezone_providers must be an array ref or a provider name/, 'a hash, not a list';
+	_hit('new: croak "timezone_providers must be an array ref or a provider name"');
+	throws_ok { CGI::Lingua->new(supported => ['en'], ip_api_key => 'a b') }
+		qr/^ip_api_key contains invalid characters/, 'a key with a space';
+	_hit('new: croak "ip_api_key contains invalid characters"');
+	my @log;
+	CGI::Lingua->new(supported => ['en'], logger => \@log, timezone_providers => ['nosuch']);
+	ok((grep { $_->{message} =~ /^Ignoring 'nosuch' in timezone_providers: not a known provider/ } @log), 'exact warning');
+	_hit(q{new: warn "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"});
 };
 
 # -- is_rtl() / text_direction() -----------------------------------------------
@@ -1463,6 +1521,7 @@ subtest 'ledger upstream outages: country.is and ip-api.com time out' => sub {
 	{
 		local $SIG{__WARN__} = sub { };
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { die "500 read timeout\n" });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { die "500 read timeout\n" });
 	}
 	my ($l, $spy) = _spied(['en']);
 	_web_only($l);
@@ -1485,15 +1544,10 @@ subtest 'ledger time_zone: JSON::Parse missing is named in the warning' => sub {
 		_cannot_reach($key, 'Test::Without::Module not installed');
 		plan(skip_all => $SKIPPED{$key});
 	}
-	# The message blames JSON::Parse only when an LWP module is there to use
-	unless($HAS_LWP || eval { require LWP::Simple; 1 }) {
-		_cannot_reach($key, 'neither LWP::Simple::WithCache nor LWP::Simple is installed');
-		plan(skip_all => $SKIPPED{$key});
-	}
 	my $out = _time_zone_child('JSON::Parse');
 	like($out, qr/^RESULT: undef$/m, 'undef returned');
 	like($out, qr/^WARN: JSON::Parse is absent; cannot read ip-api\.com answers /m, 'exact warning');
-	unlike($out, qr/both absent/, 'does not wrongly blame LWP');
+	unlike($out, qr/Throttled is absent/, 'does not wrongly blame LWP::UserAgent::Throttled');
 	_hit($key);
 };
 

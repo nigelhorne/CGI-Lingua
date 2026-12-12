@@ -4,6 +4,8 @@ use strict;
 use warnings;
 
 use File::Temp qw/tempfile/;
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 use Test::Needs 'CHI', 'IP::Country', 'Test::LWP::UserAgent', 'JSON::Parse';	# JSON::Parse: time_zone() reads ip-api.com
@@ -26,7 +28,7 @@ my $cache = CHI->new(driver => 'Memory', global => 1);
 
 # Mock IP geolocation responses
 Test::Mockingbird::mock('IP::Country::Fast', 'inet_atocc', sub { 'US' });
-{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { '{ "timezone": "America/New_York" }' }) }
+Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(200, 'OK', [], '{ "timezone": "America/New_York" }') });
 
 # Basic language detection
 subtest 'Language Detection' => sub {

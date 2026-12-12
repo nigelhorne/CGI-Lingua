@@ -21,9 +21,6 @@ our $VERSION = '0.89';
 # Post-release roadmap (from the 0.87 gap analysis).
 #
 # Upstream services
-# TODO: ip-api.com is plain HTTP and limited to 45 requests a minute; answers
-#	are validated but can be read and altered in transit.  Allow an API key
-#	/ HTTPS provider and add rate limiting or back-off.
 # TODO: Add a timeout option: a slow upstream holds the request for LWP's
 #	default of 180 seconds.
 #
@@ -154,10 +151,40 @@ Readonly my %GEO_PROVIDERS => (
 );
 Readonly my @DEFAULT_GEO_PROVIDERS => ('country.is');
 
+# The same for time_zone().  "throttle" is the fewest seconds between two
+# requests from one process: ip-api.com's free service allows 45 a minute and
+# country.is 10 a second.  A dot in "field" steps into a nested object.
+Readonly my %TZ_PROVIDERS => (
+	'ip-api.com' => { url => 'http://ip-api.com/json/{ip}', field => 'timezone', throttle => 60 / 45 },
+	'country.is' => { url => 'https://api.country.is/{ip}?fields=location', field => 'location.time_zone', throttle => 0.1 },
+);
+Readonly my @DEFAULT_TZ_PROVIDERS => ('ip-api.com');
+
+# What ip_api_key turns 'ip-api.com' into: HTTPS, and no request limit
+Readonly my $IP_API_PRO_URL => 'https://pro.ip-api.com/json/{ip}?key=';
+Readonly my $API_KEY_RE     => qr/^[A-Za-z0-9_\-]{1,128}\z/a;
+
 # A caller's own provider: an http(s) URL with {ip} after the host.  Captures
 # the host, which names the provider in messages (the rest may hold an API key).
 Readonly my $PROVIDER_URL_RE   => qr{^https?://([A-Za-z0-9.\-\[\]:]+)/[^\s{}]*\{ip\}[^\s{}]*\z}a;
-Readonly my $PROVIDER_FIELD_RE => qr/^[A-Za-z0-9_\-]{1,64}\z/a;
+Readonly my $PROVIDER_FIELD_RE => qr/^[A-Za-z0-9_\-]{1,64}(?:\.[A-Za-z0-9_\-]{1,64}){0,3}\z/a;
+
+# Back-off after a service says we have asked too often: how long to stay away
+# when it does not say, and the longest we ever will (a hostile header or cache
+# entry must not switch look-ups off for good)
+Readonly my $HTTP_TOO_MANY   => 429;
+Readonly my $HTTP_NOT_FOUND  => 404;
+Readonly my $BACKOFF_DEFAULT => 60;
+Readonly my $BACKOFF_MAX     => 3600;
+Readonly my $SECONDS_RE      => qr/^(\d{1,12})\z/a;
+
+# When each service may be asked again, by host.  A package variable so that
+# tests can "local" it.
+our %BACKOFF_UNTIL;
+
+# The one user agent for time_zone(): LWP::UserAgent::Throttled remembers when
+# it last asked each host, so it must outlive the CGI::Lingua objects
+my $_throttled_ua;
 
 Readonly my %RESTORABLE => (
 	_slanguage               => $NAME_RE,
@@ -499,8 +526,8 @@ a second from your server.
 =item * A hash reference C<< { url => ..., field => ... } >> for any other
 service that answers with a JSON object. C<url> is an C<http> or C<https> URL
 in which C<{ip}>, somewhere after the host name, stands for the visitor's
-address. C<field> is the name of the top-level member holding the two-letter
-country code.
+address. C<field> is the name of the member holding the two-letter
+country code; use dots to reach into nested objects (C<'location.country'>).
 
 =back
 
@@ -515,6 +542,30 @@ B<Privacy:> each service in the list is sent the visitor's IP address.
         { url => 'http://localhost:8080/{ip}', field => 'country' },	# self-hosted
         'country.is',
     ]);
+
+=item * C<timezone_providers> (optional)
+
+The web services that L</time_zone> asks, in order, when no local database
+answers. The entries are as for C<geo_providers>, with C<field> naming the
+member that holds the IANA time zone name. The built-in names are:
+
+=over 4
+
+=item * C<'ip-api.com'> (the default): free for non-commercial use, plain
+HTTP, at most 45 requests a minute. See C<ip_api_key> for HTTPS.
+
+=item * C<'country.is'>: free, over HTTPS, at most 10 requests a second.
+
+=back
+
+An empty list means that no web service is asked.
+B<Privacy:> each service in the list is sent the visitor's IP address.
+
+=item * C<ip_api_key> (optional)
+
+Your key for the paid service of L<https://ip-api.com/>. C<'ip-api.com'> in
+C<timezone_providers> is then asked over HTTPS (at C<pro.ip-api.com>), with
+no request limit. It may hold letters, digits, C<-> and C<_>.
 
 =item * C<syslog> (optional)
 
@@ -544,6 +595,8 @@ The copy also keeps any answers that the original has already worked out
         info                => { type => 'object', can => 'lang', optional => 1 },
         dont_use_ip         => { type => 'boolean', optional => 1 },
         geo_providers       => { type => 'string|arrayref', optional => 1 },
+        timezone_providers  => { type => 'string|arrayref', optional => 1 },
+        ip_api_key          => { type => 'string', optional => 1 },
         syslog              => { type => 'boolean|hashref', optional => 1 },
         debug               => { type => 'boolean', optional => 1 },
     }
@@ -594,6 +647,10 @@ C<new()> dies (with L<Carp/croak>) with one of these messages:
         - info is not an object, or has neither lang() nor AUTOLOAD
     "geo_providers must be an array ref or a provider name"
         - geo_providers is a reference, but not to an array
+    "timezone_providers must be an array ref or a provider name"
+        - timezone_providers is a reference, but not to an array
+    "ip_api_key contains invalid characters"
+        - ip_api_key is not a string of letters, digits, - and _
 
 It warns, and carries on, with:
 
@@ -607,6 +664,8 @@ It warns, and carries on, with:
         - the saved answers were not in the shape CGI::Lingua writes
     "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"
         - an entry of geo_providers cannot be used
+    "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"
+        - an entry of timezone_providers cannot be used
 
 =head3 PSEUDOCODE
 
@@ -644,6 +703,10 @@ sub new
 		if(defined($params->{'geo_providers'})) {
 			$params->{_geo_providers} = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'} || $class->{'logger'});
 		}
+		if(defined($params->{'timezone_providers'})) {
+			$params->{_timezone_providers} = _check_timezone_providers($params->{'timezone_providers'}, $params->{'logger'} || $class->{'logger'});
+		}
+		_check_ip_api_key($params->{'ip_api_key'});
 		return bless { %{$class}, %{$params} }, ref($class);
 	}
 
@@ -738,6 +801,8 @@ sub new
 	}
 
 	my $geo_providers = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'});
+	my $tz_providers = _check_timezone_providers($params->{'timezone_providers'}, $params->{'logger'});
+	_check_ip_api_key($params->{'ip_api_key'});
 
 	my $self = bless {
 		%{$params},
@@ -747,6 +812,7 @@ sub new
 		_syslog          => $params->{syslog},
 		_dont_use_ip     => $params->{dont_use_ip} || 0,
 		_geo_providers   => $geo_providers,
+		_timezone_providers => $tz_providers,
 		_have_mmdb       => $GEO_UNKNOWN,
 		_have_ipcountry  => $GEO_UNKNOWN,
 		_have_geoip      => $GEO_UNKNOWN,
@@ -795,26 +861,30 @@ sub new
 
 	return $self;
 }
-# -- _check_geo_providers --------------------------------------------------
-# Purpose:      Turn the geo_providers argument into the list country() walks.
-# Entry:        $wanted -- undef (use the default), a name, or an arrayref of
+# -- _check_providers ------------------------------------------------------
+# Purpose:      Turn a geo_providers or timezone_providers argument into the
+#               list that is walked.
+# Entry:        $arg -- the argument's name, for messages
+#               $wanted -- undef (use the default), a name, or an arrayref of
 #                          names and { url => ..., field => ... } hashes
+#               $builtins -- hashref of the known names
+#               $default -- arrayref of names
 #               $logger -- new()'s logger, if any
-# Exit:         Arrayref of { name, url, field }, possibly empty.
+# Exit:         Arrayref of { name, url, field, throttle }, possibly empty.
 # Side Effects: Croaks for another kind of value; warns about and drops an
 #               entry it cannot use, so a mistake never adds a look-up.
-sub _check_geo_providers
+sub _check_providers
 {
-	my ($wanted, $logger) = @_;
+	my ($arg, $wanted, $builtins, $default, $logger) = @_;
 
-	$wanted //= [ @DEFAULT_GEO_PROVIDERS ];
+	$wanted //= [ @{$default} ];
 	$wanted = [ $wanted ] unless ref($wanted);
-	Carp::croak('geo_providers must be an array ref or a provider name') unless(ref($wanted) eq 'ARRAY');
+	Carp::croak("$arg must be an array ref or a provider name") unless(ref($wanted) eq 'ARRAY');
 
 	my @providers;
 	for my $entry (@{$wanted}) {
-		if(defined($entry) && !ref($entry) && exists($GEO_PROVIDERS{$entry})) {
-			push @providers, { name => $entry, %{$GEO_PROVIDERS{$entry}} };
+		if(defined($entry) && !ref($entry) && exists($builtins->{$entry})) {
+			push @providers, { name => $entry, %{$builtins->{$entry}} };
 			next;
 		}
 		if(ref($entry) eq 'HASH') {
@@ -829,7 +899,7 @@ sub _check_geo_providers
 		}
 		# A hash is not printed: its URL may hold an API key
 		my $what = ref($entry) ? 'a ' . ref($entry) . ' reference' : q{'} . _printable($entry) . q{'};
-		my $msg = "Ignoring $what in geo_providers: not a known provider or a { url, field } hash";
+		my $msg = "Ignoring $what in $arg: not a known provider or a { url, field } hash";
 		if(Scalar::Util::blessed($logger) && $logger->can('warn')) {
 			$logger->warn($msg);
 		} else {
@@ -837,6 +907,31 @@ sub _check_geo_providers
 		}
 	}
 	return \@providers;
+}
+
+sub _check_geo_providers
+{
+	my ($wanted, $logger) = @_;
+
+	return _check_providers('geo_providers', $wanted, \%GEO_PROVIDERS, \@DEFAULT_GEO_PROVIDERS, $logger);
+}
+
+sub _check_timezone_providers
+{
+	my ($wanted, $logger) = @_;
+
+	return _check_providers('timezone_providers', $wanted, \%TZ_PROVIDERS, \@DEFAULT_TZ_PROVIDERS, $logger);
+}
+
+# Croak rather than ignore a bad key: ignoring it would send the visitor's
+# address over plain HTTP when the caller asked for HTTPS
+sub _check_ip_api_key
+{
+	my $key = shift;
+
+	return if(!defined($key) || (!ref($key) && ($key eq '')));
+	Carp::croak('ip_api_key contains invalid characters') if(ref($key) || ($key !~ $API_KEY_RE));
+	return;
 }
 
 # -- _build_cache_key ----------------------------------------------------------
@@ -2707,8 +2802,17 @@ for example C<'Europe/London'> or C<'America/New_York'>.
 
 When C<REMOTE_ADDR> is set, it uses a MaxMind GeoIP2 or GeoLite2 City database
 (see L</@CGI::Lingua::GEOIP2_MMDB>), then L<Geo::IP>, if a database is installed,
-and otherwise asks the ip-api.com web service (this needs
-L<LWP::Simple::WithCache> or L<LWP::Simple>, and L<JSON::Parse>).
+and otherwise asks the web services in the C<timezone_providers> argument of
+L</new> (by default ip-api.com; this needs L<LWP::UserAgent::Throttled> and
+L<JSON::Parse>, and L<LWP::Protocol::https> for an C<https> service).
+
+B<Request limits.> Requests to a built-in service are spaced to stay within
+its limit, so a process that looks up several visitors in quick succession
+waits, up to 1.4 seconds for ip-api.com. If a service says that its limit is
+reached (HTTP status 429, or ip-api.com's C<X-Rl: 0>), it is not asked again
+until the time it gives, and never for more than an hour. Give a C<cache> to
+L</new> so that this, and each answer (for an hour), is shared between
+processes; this matters for CGI scripts, where every request is a new process.
 
 When C<REMOTE_ADDR> is not set (for example on the command line),
 it returns the time zone of the computer that runs the program.
@@ -2741,12 +2845,15 @@ These are warnings. C<time_zone()> does not die.
 
     "Couldn't determine the timezone"
     "X.X.X.X isn't a valid IP address"
-    "LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com"
-    "JSON::Parse is absent; cannot read ip-api.com answers"
-    "ip-api.com returned unparseable JSON: ..."
+    "LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web"
+    "JSON::Parse is absent; cannot read ... answers" (naming the service)
+    "... returned unparseable JSON: ..."
+    "... rate limit reached; not asking it for N seconds"
     "DateTime::TimeZone::Local failed: ..."
     "Discarding malformed timezone '...'"
-    "ip-api.com lookup failed: ..."
+    "... lookup failed: ..."
+    "Cache get failed: ...", "Cache set failed: ..."
+    "Discarding malformed cache entry for ..."
     "Can't open ... with IP::Geolocation::MMDB or MaxMind::DB::Reader; not using it"
 
 =head3 PSEUDOCODE
@@ -2756,10 +2863,9 @@ These are warnings. C<time_zone()> does not die.
        a. Untaint and validate the IP
        b. Try location/time_zone in a GeoIP2 / GeoLite2 City .mmdb (local DB)
        c. Try Geo::IP->time_zone() (local DB)
-       d. Try LWP::Simple::WithCache + JSON::Parse against ip-api.com
-       e. Fall back to LWP::Simple + JSON::Parse against ip-api.com
-       f. Warn and return undef if neither LWP variant, or JSON::Parse,
-          is installed (the warning names the missing module)
+       d. Return the zone saved in the cache for this address, if any
+       e. Ask each of timezone_providers in turn with
+          LWP::UserAgent::Throttled, skipping one that is backing off
     3. If REMOTE_ADDR is absent (local/CLI mode):
        a. Read /etc/timezone if readable
        b. Fall back to DateTime::TimeZone::Local->TimeZone()->name()
@@ -2808,34 +2914,7 @@ sub time_zone {
 		}
 
 		unless($self->{_timezone}) {
-			if(eval { require LWP::Simple::WithCache; require JSON::Parse }) {
-				$self->_debug("Look up $ip on ip-api.com");
-
-				my $data = eval { local $SIG{__DIE__}; LWP::Simple::WithCache::get("http://ip-api.com/json/$ip") };
-				$self->_warn({ warning => "ip-api.com lookup failed: $@" }) if $@;
-				if($data) {
-					eval { $self->{_timezone} = JSON::Parse::parse_json($data)->{'timezone'} };
-					$self->_warn({ warning => "ip-api.com returned unparseable JSON: $@" }) if $@;
-				}
-			} elsif(eval { require LWP::Simple; require JSON::Parse }) {
-				$self->_debug("Look up $ip on ip-api.com");
-
-				my $data = eval { local $SIG{__DIE__}; LWP::Simple::get("http://ip-api.com/json/$ip") };
-				$self->_warn({ warning => "ip-api.com lookup failed: $@" }) if $@;
-				if($data) {
-					eval { $self->{_timezone} = JSON::Parse::parse_json($data)->{'timezone'} };
-					$self->_warn({ warning => "ip-api.com returned unparseable JSON: $@" }) if $@;
-				}
-			} else {
-				# A module is missing -- degrade gracefully rather than killing the
-				# entire request with a croak; caller can check for undef.  Name the
-				# module that is really missing: an LWP may be present without JSON::Parse.
-				if(eval { require LWP::Simple::WithCache; 1 } || eval { require LWP::Simple; 1 }) {
-					$self->_warn({ warning => 'JSON::Parse is absent; cannot read ip-api.com answers' });
-				} else {
-					$self->_warn({ warning => 'LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com' });
-				}
-			}
+			$self->_resolve_time_zone_via_web($ip);
 		}
 	} else {
 		# Local connection -- read from /etc/timezone or DateTime::TimeZone
@@ -2868,6 +2947,135 @@ sub time_zone {
 		$self->_warn({ warning => "Couldn't determine the timezone" });
 	}
 	return $self->{_timezone};
+}
+
+# -- _resolve_time_zone_via_web --------------------------------------------
+# Purpose:      Ask each of the timezone_providers until one names a zone.
+# Entry:        $ip -- validated, untainted IP string.
+# Exit:         Sets $self->{_timezone} if a provider gave a zone.
+# Side Effects: Network I/O, which may first sleep to keep within a service's
+#               request limit; reads and writes the cache.
+sub _resolve_time_zone_via_web
+{
+	my ($self, $ip) = @_;
+
+	my @providers = @{$self->{_timezone_providers}};
+	return unless(@providers);
+
+	my $cache = $self->{_cache};
+	if($cache && (my $zone = $self->_cache_get_valid($CACHE_NS . "timezone:$ip", $ZONE_RE))) {
+		$self->{_timezone} = $zone;
+		return;
+	}
+
+	unless(eval { local $SIG{__DIE__}; require LWP::UserAgent::Throttled; 1 }) {
+		$self->_warn({ warning => 'LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web' });
+		return;
+	}
+
+	for my $provider (@providers) {
+		my ($name, $url, $field, $throttle) = @{$provider}{qw(name url field throttle)};
+		my $key = $self->{'ip_api_key'};
+		if(($name eq 'ip-api.com') && $key) {
+			($url, $throttle) = ($IP_API_PRO_URL . $key, undef);
+		}
+		unless(eval { local $SIG{__DIE__}; require JSON::Parse; 1 }) {
+			$self->_warn({ warning => "JSON::Parse is absent; cannot read $name answers" });
+			return;
+		}
+		$url =~ s/\{ip\}/$ip/g;
+		my ($host) = $url =~ m{^https?://([^/]+)};
+
+		if(my $wait = $self->_backoff_remaining($host)) {
+			$self->_debug("Not asking $name for another $wait seconds");
+			next;
+		}
+
+		$self->_debug("Look up $ip on $name");
+		my $response = eval {
+			local $SIG{__DIE__};
+			# env_proxy: as LWP::Simple, honour http_proxy and friends
+			$_throttled_ua ||= LWP::UserAgent::Throttled->new(agent => __PACKAGE__ . "/$VERSION", env_proxy => 1);
+			$_throttled_ua->throttle({ lc($host) => $throttle }) if($throttle);
+			$_throttled_ua->get($url);
+		};
+		unless($response) {
+			my $error = $@ || 'no response';
+			$error =~ s/\Q$key\E/***/g if($key);
+			$self->_warn({ warning => "$name lookup failed: $error" });
+			next;
+		}
+
+		# ip-api.com counts down in X-Rl and gives the seconds left in X-Ttl;
+		# others send 429, perhaps with Retry-After
+		my $remaining = $response->header('X-Rl');
+		my $too_many = ($response->code() == $HTTP_TOO_MANY);
+		if($too_many || (defined($remaining) && ($remaining eq '0'))) {
+			$self->_back_off($name, $host, $response->header('X-Ttl') // $response->header('Retry-After'));
+			next if($too_many);
+		}
+		unless($response->is_success()) {
+			$self->_warn({ warning => "$name lookup failed: " . _printable($response->status_line()) })
+				unless($response->code() == $HTTP_NOT_FOUND);
+			next;
+		}
+
+		my $zone;
+		eval {
+			local $SIG{__DIE__};
+			$zone = JSON::Parse::parse_json($response->decoded_content());
+			$zone = $zone->{$_} for split(/\./, $field);
+		};
+		$self->_warn({ warning => "$name returned unparseable JSON: $@" }) if $@;
+		next unless($zone);
+
+		# Check now, so that junk does not stop the next provider
+		if(ref($zone) || ($zone !~ $ZONE_RE)) {
+			$self->_warn({ warning => "Discarding malformed timezone '" . _printable($zone) . "'" });
+			next;
+		}
+		$self->{_timezone} = $zone;
+		$self->_cache_call($cache, 'set', $CACHE_NS . "timezone:$ip", $zone, $CACHE_TTL_SHORT) if($cache);
+		return;
+	}
+	return;
+}
+
+# -- _backoff_remaining ----------------------------------------------------
+# Purpose:      How long, in seconds, a service is still to be left alone.
+# Entry:        $host -- the service's host.
+# Exit:         0 if it may be asked now.
+# Notes:        CGI runs each request in a new process, so the time is also
+#               kept in the cache.
+sub _backoff_remaining
+{
+	my ($self, $host) = @_;
+
+	my $until = $BACKOFF_UNTIL{$host} || 0;
+	if($self->{_cache} && (my $cached = $self->_cache_get_valid($CACHE_NS . "backoff:$host", $SECONDS_RE))) {
+		$until = $cached if($cached > $until);
+	}
+	my $wait = $until - time();
+	return (($wait > 0) && ($wait <= $BACKOFF_MAX)) ? $wait : 0;
+}
+
+# -- _back_off -------------------------------------------------------------
+# Purpose:      Leave a service alone because its request limit is reached.
+# Entry:        $name, $host -- the service
+#               $seconds -- what its headers said, if anything
+# Side Effects: Sets %BACKOFF_UNTIL and a cache entry; warns.
+sub _back_off
+{
+	my ($self, $name, $host, $seconds) = @_;
+
+	$seconds = (defined($seconds) && ($seconds =~ $SECONDS_RE)) ? $1 : $BACKOFF_DEFAULT;
+	$seconds = $BACKOFF_MAX if($seconds > $BACKOFF_MAX);
+	$seconds ||= 1;
+
+	$BACKOFF_UNTIL{$host} = time() + $seconds;
+	$self->_cache_call($self->{_cache}, 'set', $CACHE_NS . "backoff:$host", $BACKOFF_UNTIL{$host}, $seconds) if($self->{_cache});
+	$self->_warn({ warning => "$name rate limit reached; not asking it for $seconds seconds" });
+	return;
 }
 
 # -- _read_zone_file ------------------------------------------------------
@@ -4110,7 +4318,7 @@ You do not need it to use the module.
     ├───────────────────────────────────────────────────────────────
     │ timezone ≠ ⊥ ⇒ result! = timezone
     │ timezone = ⊥ ∧ env?.REMOTE_ADDR ≠ ⊥ ⇒
-    │     result! = first ⊥-free of ⟨ mmdb_tz(ip), geoip_tz(ip), ipapi_tz(ip) ⟩
+    │     result! = first ⊥-free of ⟨ mmdb_tz(ip), geoip_tz(ip), web_tz(ip) ⟩
     │ timezone = ⊥ ∧ env?.REMOTE_ADDR = ⊥ ⇒
     │     result! = first ⊥-free of ⟨ etc_timezone, local_tz ⟩
     │ result! ∉ ZONE ⇒ result! = ⊥

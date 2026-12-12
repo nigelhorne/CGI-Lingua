@@ -34,6 +34,8 @@ use CHI;
 use File::Temp qw(tempdir);
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 use Test::Returns qw(returns_ok);
@@ -80,12 +82,24 @@ Readonly my @CRLF_PAYLOADS => (
 # whois/country.is behaviour override locally before restoring.
 Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef }) if $HAS_LWP;
+Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
+
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
 
 # Restore the global network block after restore_all() in any subtest.
 sub _block_network {
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef })
 		if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 # Build a minimal CGI::Lingua object with the global network block active.
@@ -474,8 +488,8 @@ subtest 'ip-api JSON: XSS payload in timezone field is not returned as-is' => su
 	}
 
 	# Mock country.is to return nothing (so ip-api path runs for time_zone)
-	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-		sub { '{"timezone":"Europe\/London<script>alert(1)<\/script>"}' });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+		_tz_answer(sub { '{"timezone":"Europe\/London<script>alert(1)<\/script>"}' }));
 
 	local %ENV = (REMOTE_ADDR => $PUBLIC_IP);
 	my $l = _obj();

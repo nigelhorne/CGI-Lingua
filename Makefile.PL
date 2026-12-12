@@ -55,6 +55,7 @@ my $test_requires = {
 	'FindBin' => 0,
 	# Needed so the country.is and ip-api.com code paths are tested at all;
 	# they are optional at run time (see the web_lookups feature below)
+	'HTTP::Response' => 0,	# canned answers for the time zone services
 	'JSON::Parse' => 0,
 	'LWP::Simple::WithCache' => 0.04,
 	'Socket' => 0,	# t/function.t makes inet_pton fail, as on Windows before a socket is opened
@@ -112,6 +113,7 @@ WriteMakefile(
 		'Locale::Language' => 0,
 		'Locale::Object' => 0.80,	# Fix for RT#131347
 		'Locale::Object::Country' => 0.78,	# Fix for RT#79214
+		'LWP::UserAgent::Throttled' => 0,	# keeps time_zone() within a web service's request limit
 		'Log::Abstraction' => 0.33,	# used by Object::Configure for logger conversion
 		'Net::Whois::IANA' => 0,
 		'Net::Whois::IP' => 0,
@@ -144,8 +146,8 @@ WriteMakefile(
 				prereqs => { runtime => { recommends => { 'Data::Validate::IP' => 0.25, 'NetAddr::IP' => 0 } } },
 			},
 			web_lookups => {
-				description => 'Look up the country (country.is, or another geo_providers service) and time zone (ip-api.com) over the web when no local geo database answers; JSON::Parse and LWP::Simple::WithCache (or LWP::Simple) are needed',
-				prereqs => { runtime => { recommends => { 'JSON::Parse' => 0, 'LWP::Simple::WithCache' => 0.04, 'LWP::Simple' => 0 } } },
+				description => 'Look up the country and time zone over the web when no local geo database answers (see geo_providers and timezone_providers); JSON::Parse is needed, LWP::Simple::WithCache for the country, and LWP::Protocol::https for HTTPS services',
+				prereqs => { runtime => { recommends => { 'JSON::Parse' => 0, 'LWP::Simple::WithCache' => 0.04, 'LWP::Protocol::https' => 0 } } },
 			},
 			local_time_zone => {
 				description => 'Detect local time zone via DateTime::TimeZone::Local for time_zone() when running non-CGI (CLI); not available on all Windows Perl builds',

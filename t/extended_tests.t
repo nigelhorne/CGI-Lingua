@@ -14,6 +14,8 @@ use warnings;
 use CHI;
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 use Test::Returns qw(returns_ok);
@@ -43,10 +45,21 @@ Readonly my $GEO_PRESENT => 1;
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
+
 sub _block_network {
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef })
 		if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 sub _obj {
@@ -626,8 +639,8 @@ subtest 'time_zone: ip-api.com JSON parsed when no REMOTE_ADDR validation passes
 
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-			sub { '{"timezone":"America/Los_Angeles"}' });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+			_tz_answer(sub { '{"timezone":"America/Los_Angeles"}' }));
 
 		my $l = _obj([$LANG{EN}]);
 		$l->{_have_geoip} = $GEO_ABSENT;
@@ -647,8 +660,8 @@ subtest 'time_zone: malformed JSON from ip-api.com warns but does not crash' => 
 
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-			sub { '<<<MALFORMED JSON' });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+			_tz_answer(sub { '<<<MALFORMED JSON' }));
 
 		my @warnings;
 		Test::Mockingbird::mock('CGI::Lingua', '_warn',
@@ -667,46 +680,30 @@ subtest 'time_zone: malformed JSON from ip-api.com warns but does not crash' => 
 	}
 };
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SECTION 8: time_zone() graceful degradation when neither LWP variant is installed
-# ═══════════════════════════════════════════════════════════════════════════════
+# -- SECTION 8: time_zone() without LWP::UserAgent::Throttled ------------------
 
-subtest 'time_zone: warns and returns undef when neither LWP variant present' => sub {
-	# When both LWP::Simple::WithCache and LWP::Simple are unavailable AND
-	# Geo::IP is absent, time_zone() must warn and return undef (graceful
-	# degradation — it no longer croaks, which would kill the entire CGI request).
+subtest 'time_zone: warns and returns undef without LWP::UserAgent::Throttled' => sub {
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 
 	my $l = _obj([$LANG{EN}]);
 	$l->{_have_geoip} = $GEO_ABSENT;
+	my @warnings;
+	Test::Mockingbird::mock('CGI::Lingua', '_warn', sub { push @warnings, $_[1] });
 
-	# This branch is only reachable when both LWP variants are genuinely absent;
-	# we cannot mock require() away, so skip when either is installed.
-	SKIP: {
-		skip 'LWP::Simple::WithCache IS installed — no-LWP branch not reachable', 1
-			if $HAS_LWP;
-		skip 'LWP::Simple is installed — no-LWP branch not reachable', 1
-			if eval { require LWP::Simple; 1 };
-
-		my @warnings;
-		Test::Mockingbird::mock('CGI::Lingua', '_warn',
-			sub { push @warnings, $_[1] });
-
-		my $tz;
-		lives_ok { $tz = $l->time_zone() }
-			'time_zone() does not croak when no LWP present';
-		ok(!defined $tz,
-			'time_zone() returns undef when no LWP present');
-		ok((grep { (ref $_ ? ($_->{warning} // '') : ($_ // '')) =~ /LWP/ } @warnings),
-			'time_zone() warns about missing LWP');
-
-		Test::Mockingbird::restore_all();
-		_block_network();
+	my $tz;
+	{
+		my $file = 'LWP/UserAgent/Throttled.pm';
+		delete local $INC{$file};
+		local @INC = (sub { die "hidden by the test\n" if $_[1] eq $file; return }, @INC);
+		lives_ok { $tz = $l->time_zone() } 'does not croak';
 	}
+	ok(!defined($tz), 'undef');
+	ok((grep { $_->{warning} =~ /^LWP::UserAgent::Throttled is absent/ } @warnings), 'warns which module is missing');
+
+	Test::Mockingbird::restore_all();
+	_block_network();
 };
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# SECTION 9: locale() — User-Agent parsing branches
 # ═══════════════════════════════════════════════════════════════════════════════
 
 subtest 'locale: User-Agent with xx-xx parenthetical resolves country' => sub {

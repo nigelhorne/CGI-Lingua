@@ -14,6 +14,8 @@ use CHI;
 use JSON::PP ();
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Memory::Cycle;
 use Test::Mockingbird;
 use Test::Most;
@@ -30,6 +32,16 @@ Readonly my $GEO_UNKNOWN  => -1;
 Readonly my $GEO_ABSENT   =>  0;
 Readonly my $GEO_PRESENT  =>  1;
 Readonly my $CACHE_NS     => 'CGI::Lingua:';
+
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
 
 # A clean in-memory cache created fresh per test to avoid cross-test leakage.
 sub _fresh_cache { CHI->new(driver => 'Memory', global => 0) }
@@ -1263,6 +1275,7 @@ sub _block_network {
 	if($HAS_LWP) {
 		local $SIG{__WARN__} = sub { };	# prototype mismatch on get($)
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 	}
 }
 
@@ -2040,9 +2053,9 @@ subtest 'time_zone: hostile ip-api.com answer is discarded' => sub {
 	$l->{_have_geoip} = $GEO_ABSENT;	# force the web-service path
 	{
 		local $SIG{__WARN__} = sub { };
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub {
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', _tz_answer(sub {
 			JSON::PP::encode_json({ timezone => $CFG{tz_hostile} });
-		});
+		}));
 	}
 	ok(!defined($l->time_zone()), 'undef returned');
 	ok((grep { /Discarding malformed timezone/ } $spy->messages('warn')), 'warned');
@@ -2056,7 +2069,7 @@ subtest 'time_zone: unparseable ip-api.com answer is survived' => sub {
 	$l->{_have_geoip} = $GEO_ABSENT;
 	{
 		local $SIG{__WARN__} = sub { };
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { '{"timezone": ' });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', _tz_answer(sub { '{"timezone": ' }));
 	}
 	my $tz;
 	lives_ok { $tz = $l->time_zone() } 'lives';
@@ -2251,20 +2264,129 @@ subtest '_load_geoip: database present but Geo::IP missing' => sub {
 	is($l->{_have_geoip}, $GEO_ABSENT, 'sentinel set to GEO_ABSENT');
 };
 
-subtest 'time_zone: falls back to LWP::Simple without LWP::Simple::WithCache' => sub {
-	plan(skip_all => 'LWP::Simple or JSON::Parse not installed')
-		unless eval { require LWP::Simple; require JSON::Parse; 1 };
+# A time_zone() object whose requests are answered by $code->($url), which
+# returns an HTTP::Response.  Back-off state is the caller's to localise.
+sub _tz_obj {
+	my ($code, %args) = @_;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { $code->($_[1]->uri()->as_string()) });
+	my ($l, $spy) = _spied_obj(%args);
+	$l->{_have_mmdb} = $l->{_have_geoip} = $GEO_ABSENT;
+	return ($l, $spy);
+}
+
+sub _ok_json { return HTTP::Response->new(200, 'OK', [], $_[0]) }
+
+subtest 'time_zone: ip_api_key asks over HTTPS and is never logged' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
 	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
 	my @urls;
-	{
-		local $SIG{__WARN__} = sub { };	# LWP::Simple::get has a prototype
-		Test::Mockingbird::mock('LWP::Simple', 'get', sub { push @urls, $_[0]; '{"timezone":"Asia/Tokyo"}' });
+	my ($l) = _tz_obj(sub { push @urls, $_[0]; _ok_json('{"timezone":"Asia/Tokyo"}') });
+	is($l->time_zone(), 'Asia/Tokyo', 'zone without a key');
+
+	($l) = _tz_obj(sub { push @urls, $_[0]; _ok_json('{"timezone":"Asia/Tokyo"}') }, ip_api_key => 'SeCreT-key_1');
+	is($l->time_zone(), 'Asia/Tokyo', 'zone with a key');
+	is_deeply(\@urls, [
+		"http://ip-api.com/json/$CFG{public_v4}",
+		"https://pro.ip-api.com/json/$CFG{public_v4}?key=SeCreT-key_1",
+	], 'free service over HTTP, paid over HTTPS');
+
+	for my $failure (sub { die "cannot reach $_[0]\n" }, sub { HTTP::Response->new(403, 'Forbidden') }) {
+		my ($bad, $spy) = _tz_obj($failure, ip_api_key => 'SeCreT-key_1');
+		ok(!defined($bad->time_zone()), 'no zone');
+		my @w = $spy->messages('warn');
+		ok((grep { /^ip-api\.com lookup failed: / } @w), 'failure warned');
+		ok(!(grep { /SeCreT/ } @w), 'without the key');
 	}
-	my $l = _basic_obj();
-	$l->{_have_geoip} = $GEO_ABSENT;
-	my $tz = _hide_module_for('LWP/Simple/WithCache.pm', sub { $l->time_zone() });
-	is($tz, 'Asia/Tokyo', 'zone from LWP::Simple');
-	is_deeply(\@urls, ["http://ip-api.com/json/$CFG{public_v4}"], 'ip-api.com asked about the visitor');
+	for my $bad_key ("a b", "a&x=1", "k\n", [ 'k' ]) {
+		throws_ok { CGI::Lingua->new(supported => ['en'], ip_api_key => $bad_key) }
+			qr/^ip_api_key contains invalid characters/, 'bad key refused';
+	}
+	_reset_mocks();
+};
+
+subtest 'time_zone: 429 and X-Rl make it back off' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	my $cache = CHI->new(driver => 'Memory', global => 0);
+	my $calls = 0;
+	my $limited = sub { $calls++; HTTP::Response->new(429, 'Too Many Requests', [ 'X-Ttl' => 30 ]) };
+
+	my ($l, $spy) = _tz_obj($limited, cache => $cache);
+	ok(!defined($l->time_zone()), 'no zone');
+	ok((grep { /^ip-api\.com rate limit reached; not asking it for 30 seconds$/ } $spy->messages('warn')), 'warned');
+	ok(!defined($l->time_zone()), 'still no zone');
+	is($calls, 1, 'not asked again');
+
+	# A new CGI process has only the cache to go by
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	($l) = _tz_obj($limited, cache => $cache);
+	$l->time_zone();
+	is($calls, 1, 'another process is told by the cache');
+
+	# The last request allowed is used, then it stays away
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	($l) = _tz_obj(sub { $calls++; HTTP::Response->new(200, 'OK', [ 'X-Rl' => 0, 'X-Ttl' => 'soon' ], '{"timezone":"Asia/Tokyo"}') });
+	is($l->time_zone(), 'Asia/Tokyo', 'that answer is good');
+	cmp_ok($CGI::Lingua::BACKOFF_UNTIL{'ip-api.com'} - time(), '<=', 60, 'an unreadable time gives the default');
+
+	# Neither a header nor the cache can switch look-ups off for good
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	($l) = _tz_obj(sub { HTTP::Response->new(429, 'x', [ 'Retry-After' => 999999999 ]) });
+	$l->time_zone();
+	cmp_ok($CGI::Lingua::BACKOFF_UNTIL{'ip-api.com'} - time(), '<=', 3600, 'capped at an hour');
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	$cache = CHI->new(driver => 'Memory', global => 0);
+	$cache->set('CGI::Lingua:backoff:ip-api.com', time() + 999999);
+	($l) = _tz_obj(sub { _ok_json('{"timezone":"Asia/Tokyo"}') }, cache => $cache);
+	is($l->time_zone(), 'Asia/Tokyo', 'a poisoned entry is ignored');
+	_reset_mocks();
+};
+
+subtest 'time_zone: providers, dotted fields and the cache' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	my $cache = CHI->new(driver => 'Memory', global => 0);
+	my @urls;
+	my $answer = sub {
+		push @urls, $_[0];
+		return _ok_json($_[0] =~ /first/ ? '{"tz":"<b>"}' : '{"location":{"time_zone":"America/Chicago"}}');
+	};
+	my @providers = ({ url => 'https://first.example/{ip}', field => 'tz' }, 'country.is');
+	my ($l) = _tz_obj($answer, cache => $cache, timezone_providers => \@providers);
+	is($l->time_zone(), 'America/Chicago', 'junk from the first; nested field from the second');
+	is_deeply(\@urls, [ "https://first.example/$CFG{public_v4}", "https://api.country.is/$CFG{public_v4}?fields=location" ], 'in order');
+	is($cache->get("CGI::Lingua:timezone:$CFG{public_v4}"), 'America/Chicago', 'saved');
+
+	@urls = ();
+	($l) = _tz_obj($answer, cache => $cache);
+	is($l->time_zone(), 'America/Chicago', 'from the cache');
+	is(scalar(@urls), 0, 'with no request');
+
+	($l) = _tz_obj($answer, timezone_providers => []);
+	ok(!defined($l->time_zone()), 'an empty list asks nobody');
+	is(scalar(@urls), 0, 'no request');
+	_reset_mocks();
+};
+
+subtest 'time_zone: requests really are spaced by LWP::UserAgent::Throttled' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
+	require Time::HiRes;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	Test::Mockingbird::restore_all();
+	# Mock the parent class, so that the throttling itself still runs
+	Test::Mockingbird::mock('LWP::UserAgent', 'send_request', sub { _ok_json('{"location":{"time_zone":"Asia/Tokyo"}}') });
+	my $start = [ Time::HiRes::gettimeofday() ];
+	for (1 .. 3) {
+		my ($l) = _spied_obj(timezone_providers => ['country.is']);
+		$l->{_have_mmdb} = $l->{_have_geoip} = $GEO_ABSENT;
+		is($l->time_zone(), 'Asia/Tokyo', 'zone');
+	}
+	cmp_ok(Time::HiRes::tv_interval($start), '>=', 0.18, 'two waits of a tenth of a second');
+	Test::Mockingbird::restore_all();
 	_reset_mocks();
 };
 
