@@ -152,6 +152,8 @@ my %LEDGER = map { $_ => 1 } (
 	'new: croak "timezone_providers must be an array ref or a provider name"',
 	'new: croak "ip_api_key contains invalid characters"',
 	'lookup_chain: returns tags, best first',
+	'from_env: croak "from_env: env must be a hash reference"',
+	'from_env: returns CGI::Lingua object',
 	'lookup_chain: returns an empty list',
 	'lookup: returns the supported entry',
 	'lookup: returns the default',
@@ -1432,6 +1434,39 @@ subtest 'ledger language_headers: the response headers' => sub {
 	ok(!defined($l->content_language()), 'nothing to name');
 	_hit('content_language: returns undef');
 	is_deeply([ $l->language_headers(vary => 'Cookie') ], [ 'Vary' => 'Cookie, Accept-Language' ], 'Vary only');
+};
+
+# -- from_env() ----------------------------------------------------------------
+
+subtest 'ledger from_env: the request comes from the hash, not %ENV' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'de', REMOTE_ADDR => $IP{PUBLIC}, GEOIP_COUNTRY_CODE => 'DE', LANG => 'de_DE.UTF-8');
+	my %env = (HTTP_ACCEPT_LANGUAGE => 'fr-CA', GEOIP_COUNTRY_CODE => 'CA');
+	my @supported = (supported => ['fr', 'de'], dont_use_ip => 1);
+
+	my $l = CGI::Lingua->from_env(\%env, @supported);
+	isa_ok($l, 'CGI::Lingua');
+	_hit('from_env: returns CGI::Lingua object');
+	my $other = CGI::Lingua->from_env({ HTTP_ACCEPT_LANGUAGE => 'de', GEOIP_COUNTRY_CODE => 'AT' }, @supported);
+	%env = ();	# the object has its own copy
+
+	is($l->language(), 'French', 'language from the hash');
+	is($l->country(), 'ca', 'country from the hash');
+	is($other->language(), 'German', 'a second request beside it');
+	is($other->country(), 'at', 'with its own country');
+
+	my $empty = CGI::Lingua->from_env({}, @supported);
+	is($empty->language(), 'Unknown', 'nothing is taken from %ENV');
+	ok(!defined($empty->country()), 'nor the address');
+
+	my $from_object = $l->from_env({ HTTP_ACCEPT_LANGUAGE => 'de' }, @supported);
+	is($from_object->language(), 'German', 'called on an object: a fresh one');
+	ok(!defined($from_object->country()), 'with none of its answers');
+
+	for my $bad (undef, 'env', []) {
+		throws_ok { CGI::Lingua->from_env($bad, @supported) }
+			qr/^from_env: env must be a hash reference/, 'croaks';
+	}
+	_hit('from_env: croak "from_env: env must be a hash reference"');
 };
 
 # -- is_rtl() / text_direction() -----------------------------------------------

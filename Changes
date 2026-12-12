@@ -15,6 +15,8 @@ Revision history for CGI-Lingua
 	- New geo_providers argument to new(): choose the web services that
 	  country() asks, including your own
 	- New timeout argument to new()
+	- New from_env() constructor for PSGI / Plack: the request comes from a
+	  hash instead of %ENV
 	- New lookup() and lookup_chain() methods: RFC 4647 "lookup" fallback
 	- New content_language() and language_headers() methods, for the
 	  Content-Language and Vary: Accept-Language response headers

@@ -31,9 +31,6 @@ our $VERSION = '0.89';
 #	rather than by language.
 # TODO: Proper 3-letter and UN M.49 regions (es-419, en-029); these are the
 #	remaining TODO tests (t/es_419.t, t/en_029.t).
-# TODO: PSGI / Plack: middleware or a from_env(\%env) constructor that does
-#	not depend on %ENV, removing the "country() reads REMOTE_ADDR when
-#	called" pitfall.
 #
 # Technical debt
 # TODO: Split this file into ::Negotiate, ::Geo (one class per provider) and
@@ -171,6 +168,13 @@ Readonly my $RANGE_RE            => qr/^[A-Za-z]{1,8}(?:[-_][A-Za-z0-9]{1,8})*\z
 Readonly my $CONTENT_LANGUAGE_RE => qr/^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*(?:[ \t]*,[ \t]*[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*)*\z/a;
 Readonly my $VARY_RE             => qr/^[A-Za-z0-9\-_*, \t]{0,1024}\z/a;
 Readonly my $VARY_FIELD          => 'Accept-Language';
+
+# Everything about the request that CGI::Lingua reads from the environment.
+# from_env() copies these, and only these, so add any new one here.
+Readonly my @REQUEST_KEYS => (
+	qw(GEOIP_COUNTRY_CODE HTTP_ACCEPT_LANGUAGE HTTP_CF_IPCOUNTRY HTTP_USER_AGENT REMOTE_ADDR),
+	@LOCALE_VARS,
+);
 
 # Seconds a web service may keep us waiting; LWP's own default is 180
 Readonly my $DEFAULT_TIMEOUT => 10;
@@ -751,6 +755,14 @@ sub new
 		}
 	}
 
+	# from_env()'s environment is not configuration: keep it away from
+	# Object::Configure
+	my $env;
+	if(exists($params->{'_env'})) {
+		$params = { %{$params} };
+		$env = delete $params->{'_env'};
+	}
+
 	# A cache without get() and set() is no use.  Drop it here: Object::Configure
 	# 0.27 croaks on one, and a caller's mistake must not take down the request.
 	my $bad_cache = defined($params->{'cache'}) && !(Scalar::Util::blessed($params->{'cache'}) && $params->{'cache'}->can('get') && $params->{'cache'}->can('set'));
@@ -835,6 +847,8 @@ sub new
 	# environment (as a string)
 	my $timeout = _check_timeout($params->{'timeout'}, $params->{'logger'});
 
+	delete $params->{'_env'};	# only from_env() may set it
+
 	my $self = bless {
 		%{$params},
 		_supported       => \@supported,
@@ -845,6 +859,7 @@ sub new
 		_geo_providers   => $geo_providers,
 		_timezone_providers => $tz_providers,
 		timeout          => $timeout,
+		($env ? (_env => $env) : ()),
 		_have_mmdb       => $GEO_UNKNOWN,
 		_have_ipcountry  => $GEO_UNKNOWN,
 		_have_geoip      => $GEO_UNKNOWN,
@@ -857,8 +872,9 @@ sub new
 	# its pattern: the cache can be written by others (world-writable /tmp,
 	# unauthenticated Redis), so a hostile entry must not set the logger,
 	# the supported list, dont_use_ip, or an HTML/path payload as a language.
-	if($cache && $ENV{'REMOTE_ADDR'}) {
-		my $key = _build_cache_key($ENV{'REMOTE_ADDR'}, $params, $class, $info);
+	my $request = $self->_env();
+	if($cache && $request->{'REMOTE_ADDR'}) {
+		my $key = _build_cache_key($request->{'REMOTE_ADDR'}, $params, $class, $info, $request);
 		# No key means REMOTE_ADDR is not a valid address: do not cache
 		if(defined($key) && (my $frozen = _cache_call($params, $cache, 'get', $key))) {
 			# JSON::PP rather than Storable::thaw: Storable can run code via
@@ -893,6 +909,98 @@ sub new
 
 	return $self;
 }
+
+=head2 from_env($env)
+
+A constructor for L<PSGI> and L<Plack> applications, where the request is in
+a hash (C<$env>) passed to your program instead of in C<%ENV>. The other arguments are
+those of L</new>.
+
+    sub app {
+        my $env = shift;
+        my $l = CGI::Lingua->from_env($env, supported => ['en', 'fr']);
+        return [ 200,
+            [ 'Content-Type' => 'text/plain', $l->language_headers() ],
+            [ $l->language() ] ];
+    }
+
+The object takes its own copy of these values, and never reads them from
+C<%ENV>: C<REMOTE_ADDR>, C<HTTP_ACCEPT_LANGUAGE>, C<HTTP_USER_AGENT>,
+C<HTTP_CF_IPCOUNTRY>, C<GEOIP_COUNTRY_CODE>, C<LC_ALL>, C<LC_MESSAGES> and
+C<LANG>. So objects for different requests can be used side by side, and
+changing C<%env> afterwards makes no difference to them. Create one object
+for each request.
+
+Settings of the whole program, such as C<CGI__Lingua__timeout> or
+C<http_proxy>, still come from C<%ENV>.
+
+A L<CGI::Info> object given as C<info> reads C<%ENV> itself. Under PSGI, pass
+instead any object whose C<lang()> method returns the C<lang> parameter.
+
+If there is no C<REMOTE_ADDR> in C<%env>, L</time_zone> gives the time zone of
+the server, as on the command line.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        env       => { type => 'hashref', position => 0 },
+        supported => { type => 'string|arrayref', optional => 0 },
+    }
+
+The other arguments of L</new> may be given too.
+
+=head4 Output
+
+    {
+        type => 'object',
+        isa  => 'CGI::Lingua',
+    }
+
+=head3 EXAMPLE
+
+    my $l = CGI::Lingua->from_env(
+        { HTTP_ACCEPT_LANGUAGE => 'fr', REMOTE_ADDR => '8.8.8.8' },
+        supported => ['en', 'fr'],
+    );
+    print $l->language(), "\n";	# French
+
+=head3 MESSAGES
+
+C<from_env()> dies with the messages of L</new>, and:
+
+    "from_env: env must be a hash reference"
+        - the first argument is not a hash reference
+
+=cut
+
+sub from_env
+{
+	my ($class, $env, @args) = @_;
+
+	Carp::croak('from_env: env must be a hash reference') unless(ref($env) eq 'HASH');
+
+	# A new object even when called on one: a copy would keep the answers
+	# worked out for another request
+	$class = ref($class) if(ref($class));
+
+	my $params = Params::Get::get_params('supported', @args);
+	my %request = map { $_ => $env->{$_} } grep { defined($env->{$_}) && !ref($env->{$_}) } @REQUEST_KEYS;
+
+	return $class->new({ %{$params || {}}, _env => \%request });
+}
+
+# -- _env ------------------------------------------------------------------
+# Purpose:      The request this object is about: from_env()'s copy, else %ENV
+#               as it is now.  Never read a request variable from %ENV directly.
+sub _env
+{
+	my $self = shift;
+
+	return $self->{'_env'} || \%ENV;
+}
+
 # -- _check_providers ------------------------------------------------------
 # Purpose:      Turn a geo_providers or timezone_providers argument into the
 #               list that is walked.
@@ -997,10 +1105,11 @@ sub _check_timeout
 #               $params -- constructor params hashref
 #               $class  -- package name
 #               $info   -- optional CGI::Info object
+#               $env    -- the request's variables, default %ENV
 # Exit:         A plain string key of the form "ip/lang/lang1/lang2/..."
 sub _build_cache_key
 {
-	my ($addr, $params, $class, $info) = @_;
+	my ($addr, $params, $class, $info, $env) = @_;
 
 	# Every part of the key comes from the visitor or the caller, and cache
 	# backends such as Memcached treat CR, LF and spaces in a key as protocol.
@@ -1014,7 +1123,7 @@ sub _build_cache_key
 	# Accept-Language values get distinct cache slots for the same IP.
 	# Both sources are validated; spaces are not significant in the header.
 	my $l;
-	if(defined($l = _info_lang($info)) || defined($l = $class->_what_language())) {
+	if(defined($l = _info_lang($info)) || defined($l = $class->_what_language($env))) {
 		$l =~ s/[ \t]+//g;
 		$key .= "$l/" if length($l);
 	}
@@ -1127,19 +1236,21 @@ sub DESTROY {
 	if(defined($^V) && ($^V ge 'v5.14.0')) {
 		return if ${^GLOBAL_PHASE} eq 'DESTRUCT';
 	}
-	return unless $ENV{'REMOTE_ADDR'};
-
 	my $self = shift;
 	return unless ref($self);
+
+	my $request = $self->_env();
+	return unless $request->{'REMOTE_ADDR'};
 
 	my $cache = $self->{_cache};
 	return unless $cache;
 
 	my $key = _build_cache_key(
-		$ENV{'REMOTE_ADDR'},
+		$request->{'REMOTE_ADDR'},
 		{ supported => $self->{_supported} },
 		ref($self),
 		$self->{_info},
+		$request,
 	);
 	return unless defined($key);	# REMOTE_ADDR is not a valid address
 	return if $self->_cache_call($cache, 'get', $key);
@@ -2192,7 +2303,7 @@ sub _find_language_from_ip
 	}
 
 	# REMOTE_ADDR is absent when the country came from LANG (command-line use)
-	my $ip = $ENV{'REMOTE_ADDR'} // '(none)';
+	my $ip = $self->_env()->{'REMOTE_ADDR'} // '(none)';
 	return unless $language_name;
 
 	if((!defined($self->{_rlanguage})) || ($self->{_rlanguage} eq 'Unknown')) {
@@ -2285,7 +2396,8 @@ sub _get_closest
 # Exit:         A validated language string, or undef if nothing available.
 # Side Effects: Caches result in $self->{_what_language} on object calls.
 sub _what_language {
-	my $self = $_[0];
+	my ($self, $env) = @_;
+	$env ||= ref($self) ? $self->_env() : \%ENV;	# class call: from new()
 
 	if(ref($self)) {
 		$self->_trace('Entered _what_language');
@@ -2301,7 +2413,7 @@ sub _what_language {
 		}
 	}
 
-	if(my $raw_lang = $ENV{'HTTP_ACCEPT_LANGUAGE'}) {
+	if(my $raw_lang = $env->{'HTTP_ACCEPT_LANGUAGE'}) {
 		# Validate and untaint -- RFC 7231 section 5.3.5 character set plus * wildcard.
 		# Spaces and tabs only, not \s: CR and LF would carry header, log-line
 		# and Memcached-command injection into the cache key and messages.
@@ -2321,7 +2433,7 @@ sub _what_language {
 	# then LANG: the first that is set and not empty decides, even when it
 	# names no language (LC_ALL=C), so a later one is not consulted.
 	for my $var (@LOCALE_VARS) {
-		my $locale = $ENV{$var};
+		my $locale = $env->{$var};
 		next unless defined($locale) && length($locale);
 
 		# The same untainting discipline as HTTP_ACCEPT_LANGUAGE: only the
@@ -2488,9 +2600,11 @@ sub country {
 		return $self->{_country};
 	}
 
+	my $env = $self->_env();
+
 	# mod_geoip: validate against ISO 3166-1 alpha-2 before trusting
-	if(defined($ENV{'GEOIP_COUNTRY_CODE'})) {
-		if($ENV{'GEOIP_COUNTRY_CODE'} =~ /^([A-Z]{2})\z/a) {
+	if(defined($env->{'GEOIP_COUNTRY_CODE'})) {
+		if($env->{'GEOIP_COUNTRY_CODE'} =~ /^([A-Z]{2})\z/a) {
 			$self->{_country} = lc($1);
 			return $self->{_country};
 		} else {
@@ -2499,8 +2613,8 @@ sub country {
 	}
 
 	# Cloudflare: 'XX' means Cloudflare couldn't determine country -- skip it
-	if(($ENV{'HTTP_CF_IPCOUNTRY'}) && ($ENV{'HTTP_CF_IPCOUNTRY'} ne 'XX')) {
-		if($ENV{'HTTP_CF_IPCOUNTRY'} =~ /^([A-Z]{2})\z/a) {
+	if(($env->{'HTTP_CF_IPCOUNTRY'}) && ($env->{'HTTP_CF_IPCOUNTRY'} ne 'XX')) {
+		if($env->{'HTTP_CF_IPCOUNTRY'} =~ /^([A-Z]{2})\z/a) {
 			$self->{_country} = lc($1);
 			return $self->{_country};
 		} else {
@@ -2508,7 +2622,7 @@ sub country {
 		}
 	}
 
-	my $raw_ip = $ENV{'REMOTE_ADDR'};
+	my $raw_ip = $env->{'REMOTE_ADDR'};
 	return undef unless defined $raw_ip;
 
 	# Validate and untaint the IP address before passing to any geo module
@@ -3083,12 +3197,13 @@ sub locale {
 # Side effects: May call country(), which caches the country.
 sub _find_locale {
 	my $self = shift;
+	my $env = $self->_env();
 
 	# Validate and untaint HTTP_USER_AGENT before passing to any parser.
 	# The User-Agent header is attacker-controlled; apply the same discipline
 	# as HTTP_ACCEPT_LANGUAGE.  Printable ASCII (0x20-0x7e), bounded length.
 	my $agent;
-	if(defined(my $raw_agent = $ENV{'HTTP_USER_AGENT'})) {
+	if(defined(my $raw_agent = $env->{'HTTP_USER_AGENT'})) {
 		if($raw_agent =~ /^([\x20-\x7e]{1,$UA_MAX})$/a) {
 			$agent = $1;    # untainted
 		} else {
@@ -3145,8 +3260,8 @@ sub _find_locale {
 
 	# Fourth try: mod_geoip env var -- apply the same ISO 3166-1 validation
 	# used in country() to guard against spoofed or malformed values
-	if(defined($ENV{'GEOIP_COUNTRY_CODE'})) {
-		if($ENV{'GEOIP_COUNTRY_CODE'} =~ /^([A-Z]{2})\z/a) {
+	if(defined($env->{'GEOIP_COUNTRY_CODE'})) {
+		if($env->{'GEOIP_COUNTRY_CODE'} =~ /^([A-Z]{2})\z/a) {
 			if(my $c = $self->_code2country(lc($1))) {
 				return $c;
 			}
@@ -3245,7 +3360,7 @@ sub time_zone {
 		return $self->{_timezone};
 	}
 
-	my $raw_ip = $ENV{'REMOTE_ADDR'};
+	my $raw_ip = $self->_env()->{'REMOTE_ADDR'};
 
 	if(defined $raw_ip) {
 		# Untaint before any external use -- kept in sync with country()'s pattern,
@@ -4223,6 +4338,7 @@ Create a new object for each web request.
 
 =item * B<country() reads REMOTE_ADDR when you call it>
 
+Except for objects made by L</from_env($env)>,
 C<country()> reads C<$ENV{REMOTE_ADDR}> when you B<call> it,
 not when you create the object. In tests, call C<country()> while
 C<REMOTE_ADDR> still has the value you want:

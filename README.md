@@ -477,6 +477,79 @@ It warns, and carries on, with:
 7. Otherwise return a new object with no answers yet
 ```
 
+### From\_Env($Env)
+
+A constructor for [PSGI](https://metacpan.org/pod/PSGI) and [Plack](https://metacpan.org/pod/Plack) applications, where the request is in
+a hash (`$env`) passed to your program instead of in `%ENV`. The other arguments are
+those of ["new"](#new).
+
+```perl
+sub app {
+    my $env = shift;
+    my $l = CGI::Lingua->from_env($env, supported => ['en', 'fr']);
+    return [ 200,
+        [ 'Content-Type' => 'text/plain', $l->language_headers() ],
+        [ $l->language() ] ];
+}
+```
+
+The object takes its own copy of these values, and never reads them from
+`%ENV`: `REMOTE_ADDR`, `HTTP_ACCEPT_LANGUAGE`, `HTTP_USER_AGENT`,
+`HTTP_CF_IPCOUNTRY`, `GEOIP_COUNTRY_CODE`, `LC_ALL`, `LC_MESSAGES` and
+`LANG`. So objects for different requests can be used side by side, and
+changing `%env` afterwards makes no difference to them. Create one object
+for each request.
+
+Settings of the whole program, such as `CGI__Lingua__timeout` or
+`http_proxy`, still come from `%ENV`.
+
+A [CGI::Info](https://metacpan.org/pod/CGI%3A%3AInfo) object given as `info` reads `%ENV` itself. Under PSGI, pass
+instead any object whose `lang()` method returns the `lang` parameter.
+
+If there is no `REMOTE_ADDR` in `%env`, ["time\_zone"](#time_zone) gives the time zone of
+the server, as on the command line.
+
+#### Api Specification
+
+##### Input
+
+```perl
+{
+    env       => { type => 'hashref', position => 0 },
+    supported => { type => 'string|arrayref', optional => 0 },
+}
+```
+
+The other arguments of ["new"](#new) may be given too.
+
+##### Output
+
+```perl
+{
+    type => 'object',
+    isa  => 'CGI::Lingua',
+}
+```
+
+#### Example
+
+```perl
+my $l = CGI::Lingua->from_env(
+    { HTTP_ACCEPT_LANGUAGE => 'fr', REMOTE_ADDR => '8.8.8.8' },
+    supported => ['en', 'fr'],
+);
+print $l->language(), "\n"; # French
+```
+
+#### Messages
+
+`from_env()` dies with the messages of ["new"](#new), and:
+
+```
+"from_env: env must be a hash reference"
+    - the first argument is not a hash reference
+```
+
 ### Language
 
 Returns the name of the language to show to the visitor, in English,
@@ -1493,6 +1566,7 @@ These are warnings. `translation_file()` does not die.
 
 - **country() reads REMOTE\_ADDR when you call it**
 
+    Except for objects made by ["from\_env($env)"](#from_env-env),
     `country()` reads `$ENV{REMOTE_ADDR}` when you **call** it,
     not when you create the object. In tests, call `country()` while
     `REMOTE_ADDR` still has the value you want:

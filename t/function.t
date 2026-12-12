@@ -2473,6 +2473,24 @@ subtest 'language_headers: an existing Vary value' => sub {
 	is($headers{'Content-Language'}, 'zh-Hant, en', 'the caller names what it sends');
 };
 
+subtest 'from_env: no request variable is read from %ENV directly' => sub {
+	# A new "$ENV{...}" in the code would be a request value that from_env()
+	# objects take from the wrong request
+	require CGI::Lingua;
+	open(my $fh, '<', $INC{'CGI/Lingua.pm'}) or die "Can't read the module: $!";
+	my @direct;
+	my $pod;
+	while(my $line = <$fh>) {
+		if($line =~ /^=(\w+)/) {
+			$pod = ($1 ne 'cut');
+		} elsif(!$pod && ($line !~ /^\s*#/) && ($line =~ /\$ENV\{/)) {
+			push @direct, $line;
+		}
+	}
+	close $fh;
+	is_deeply(\@direct, [], 'all go through _env()');
+};
+
 # -- _load_mmdb / _mmdb_record -------------------------------------------------
 
 # A stand-in for IP::Geolocation::MMDB / MaxMind::DB::Reader: answers from a

@@ -1310,6 +1310,31 @@ subtest 'geo_providers: asked in order with the address in place' => sub {
 	_restore();
 };
 
+subtest 'from_env: the cache is keyed and restored by the request, not %ENV' => sub {
+	local %ENV = ();
+	my $cache = CHI->new(driver => 'Memory', global => 0);
+	my %env = (HTTP_ACCEPT_LANGUAGE => 'fr', REMOTE_ADDR => $IP{PUBLIC});
+	{
+		my $l = CGI::Lingua->from_env(\%env, supported => ['fr'], cache => $cache, dont_use_ip => 1);
+		is($l->language(), 'French', 'negotiated');
+	}	# DESTROY saves
+	my @keys = $cache->get_keys();
+	ok((grep { $_ eq "$IP{PUBLIC}/fr/fr" } @keys), 'saved under the request') or diag(explain(\@keys));
+
+	my $again = CGI::Lingua->from_env(\%env, supported => ['fr'], cache => $cache, dont_use_ip => 1);
+	is($again->{_slanguage}, 'French', 'restored for the same request');
+
+	# mod_geoip and the visitor's browser, too, come from the hash
+	my $l = CGI::Lingua->from_env({
+		HTTP_USER_AGENT => 'Mozilla/5.0 (Windows; en-GB)', HTTP_CF_IPCOUNTRY => 'NZ',
+	}, ['en']);
+	is($l->country(), 'nz', 'Cloudflare header');
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_LOCALE_DB;
+		is($l->locale()->code_alpha2(), 'gb', 'User-Agent');
+	}
+};
+
 subtest 'sabotage: Whois and IANA both down' => sub {
 	plan(skip_all => 'Net::Whois modules not installed') unless $HAS_WHOIS;
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC}, HTTP_ACCEPT_LANGUAGE => 'en');
