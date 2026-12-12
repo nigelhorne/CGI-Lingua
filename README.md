@@ -338,6 +338,21 @@ The arguments are:
     `timezone_providers` is then asked over HTTPS (at `pro.ip-api.com`), with
     no request limit. It may hold letters, digits, `-` and `_`.
 
+- `timeout` (optional, default 10)
+
+    The number of seconds, which may be a fraction, that a web service in
+    `geo_providers` or `timezone_providers` may keep CGI::Lingua waiting before
+    it gives up and tries the next source. It is the time without any answer, as
+    for ["timeout" in LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent#timeout), not a limit on the whole request.
+
+    Like the other arguments it can be set by [Object::Configure](https://metacpan.org/pod/Object%3A%3AConfigure), which
+    **replaces** the value given to `new()`: with a config file, or with the
+    environment variable `CGI__Lingua__timeout`. A value that is not a positive
+    number is ignored with a warning.
+
+    It does not apply to Whois look-ups: [Net::Whois::IP](https://metacpan.org/pod/Net%3A%3AWhois%3A%3AIP) and
+    [Net::Whois::IANA](https://metacpan.org/pod/Net%3A%3AWhois%3A%3AIANA) use their own timeouts.
+
 - `syslog` (optional)
 
     Passed on to the logging configuration.
@@ -367,6 +382,7 @@ The copy also keeps any answers that the original has already worked out
     geo_providers       => { type => 'string|arrayref', optional => 1 },
     timezone_providers  => { type => 'string|arrayref', optional => 1 },
     ip_api_key          => { type => 'string', optional => 1 },
+    timeout             => { type => 'number', optional => 1 },
     syslog              => { type => 'boolean|hashref', optional => 1 },
     debug               => { type => 'boolean', optional => 1 },
 }
@@ -444,6 +460,8 @@ It warns, and carries on, with:
     - an entry of geo_providers cannot be used
 "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"
     - an entry of timezone_providers cannot be used
+"Ignoring timeout '...': not a positive number of seconds; using 10"
+    - timeout, from new() or Object::Configure, is not usable
 ```
 
 #### Pseudocode
@@ -733,6 +751,199 @@ local $ENV{HTTP_ACCEPT_LANGUAGE} = 'de';
 my $l = CGI::Lingua->new(supported => ['en']);
 print $l->language();             # "Unknown"
 print $l->requested_language();   # "German"
+```
+
+### Lookup\_Chain
+
+Returns the language tags to try for this visitor, best first, following the
+"lookup" scheme of RFC 4647 (section 3.4).
+
+The visitor's choices are taken from the same place as for ["language"](#language):
+the `lang` parameter, then `Accept-Language`, then the locale when run on
+the command line. Each choice, in the order of its `q` value, is followed by
+ever shorter forms of itself. For
+`Accept-Language: zh-Hant-TW, fr-CA;q=0.8` the answer is
+
+```
+('zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr')
+```
+
+Tags are given their usual spelling (`zh-Hant-TW`), `_` becomes `-`, and
+`en-uk` becomes `en-GB`. A tag given `q=0` is left out, as are `*` and
+anything that is not a language tag. Each tag holds only letters, digits and
+`-`, so it is safe to use in a file name.
+
+The list is empty when the visitor expresses no preference. The visitor's IP
+address is not used.
+
+#### Api Specification
+
+##### Input
+
+```
+{}
+```
+
+##### Output
+
+```perl
+{
+    type => 'arrayref',     # returned as a list
+}
+```
+
+#### Example
+
+```perl
+for my $tag ($l->lookup_chain()) {
+    if(-r "messages/$tag.json") {
+        load("messages/$tag.json");
+        last;
+    }
+}
+```
+
+### Lookup($Default)
+
+Returns the entry of your `supported` list that best suits the visitor, by
+RFC 4647 lookup: the first tag of ["lookup\_chain"](#lookup_chain) that is in the list. The
+comparison ignores case and treats `_` as `-`. The answer is spelt as in
+your list.
+
+When there is none, returns `$default`, or `undef` if you give none.
+
+This is stricter and simpler than ["language"](#language), and does not change what that
+returns. A visitor asking for `en-GB` gets your `en`, but one asking for
+`en` does not get your `en-GB`: list both if you want that. Unlike
+["language"](#language), it works with tags such as `zh-Hant` and `es-419`.
+
+#### Api Specification
+
+##### Input
+
+```perl
+{
+    default => { type => 'string', optional => 1, position => 0 },
+}
+```
+
+##### Output
+
+```perl
+{
+    type     => 'string',
+    optional => 1,
+}
+```
+
+#### Example
+
+```perl
+my $l = CGI::Lingua->new(supported => ['en', 'zh-Hant']);
+# Accept-Language: zh-Hant-TW
+print $l->lookup('en'), "\n";       # zh-Hant
+```
+
+### Content\_Language
+
+Returns the tag of the language negotiated by ["language"](#language), for the HTTP
+`Content-Language` header or the HTML `lang` attribute: for example `'en'`
+or `'en-GB'`.
+
+Returns `undef` when ["language"](#language) is `'Unknown'`.
+
+#### Api Specification
+
+##### Input
+
+```
+{}
+```
+
+##### Output
+
+```perl
+{
+    type     => 'string',
+    optional => 1,
+}
+```
+
+#### Example
+
+```perl
+my $tag = $l->content_language() // 'en';
+print qq{<html lang="$tag">\n};
+```
+
+### Language\_Headers
+
+Returns the HTTP headers that describe the choice of language, as a list of
+names and values:
+
+```perl
+('Content-Language' => 'en-GB', 'Vary' => 'Accept-Language')
+```
+
+`Vary` tells caches that the page depends on the `Accept-Language` header of
+the request, so it is always returned. `Content-Language` is left out when
+there is no language to name.
+
+Takes these optional arguments, as a list:
+
+- `vary`
+
+    The `Vary` value your program already has, for example `'Cookie'`.
+    `Accept-Language` is added to it unless it is there, or the value is `*`.
+
+- `content_language`
+
+    The tag of the language you are really sending, if it is not
+    ["content\_language"](#content_language), for example the answer from ["lookup($default)"](#lookup-default).
+
+**Caching:** if the language can come from the visitor's IP address (no
+`dont_use_ip`), `Vary` cannot express that, so do not let shared caches keep
+the page (for example send `Cache-Control: private`).
+
+#### Api Specification
+
+##### Input
+
+```perl
+{
+    vary             => { type => 'string', optional => 1 },
+    content_language => { type => 'string', optional => 1 },
+}
+```
+
+##### Output
+
+```perl
+{
+    type => 'arrayref',     # returned as a list
+}
+```
+
+#### Example
+
+```perl
+my %headers = $l->language_headers(vary => 'Cookie');
+print "$_: $headers{$_}\r\n" for sort keys %headers;
+
+# Name the language found by lookup()
+my @headers = $l->language_headers(content_language => $l->lookup('en'));
+```
+
+#### Messages
+
+These are warnings. `language_headers()` does not die.
+
+```
+"language_headers: ignoring an invalid vary value"
+    - vary holds characters that do not belong in a list of header names
+"language_headers: ignoring an invalid content_language"
+    - content_language is not a language tag, or a list of them; no
+      Content-Language header is returned
 ```
 
 ### Country

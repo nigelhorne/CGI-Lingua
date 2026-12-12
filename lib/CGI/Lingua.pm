@@ -31,8 +31,6 @@ our $VERSION = '0.89';
 #	rather than by language.
 # TODO: Proper 3-letter and UN M.49 regions (es-419, en-029); these are the
 #	remaining TODO tests (t/es_419.t, t/en_029.t).
-# TODO: A Content-Language / Vary: Accept-Language header helper, and RFC
-#	4647 "lookup" fallback chains.
 # TODO: PSGI / Plack: middleware or a from_env(\%env) constructor that does
 #	not depend on %ENV, removing the "country() reads REMOTE_ADDR when
 #	called" pitfall.
@@ -166,6 +164,13 @@ Readonly my $API_KEY_RE     => qr/^[A-Za-z0-9_\-]{1,128}\z/a;
 # the host, which names the provider in messages (the rest may hold an API key).
 Readonly my $PROVIDER_URL_RE   => qr{^https?://([A-Za-z0-9.\-\[\]:]+)/[^\s{}]*\{ip\}[^\s{}]*\z}a;
 Readonly my $PROVIDER_FIELD_RE => qr/^[A-Za-z0-9_\-]{1,64}(?:\.[A-Za-z0-9_\-]{1,64}){0,3}\z/a;
+
+# A language range that lookup can truncate ("zh-Hant-CN-x-private"), a
+# Content-Language value, and the field names a Vary header may hold
+Readonly my $RANGE_RE            => qr/^[A-Za-z]{1,8}(?:[-_][A-Za-z0-9]{1,8})*\z/a;
+Readonly my $CONTENT_LANGUAGE_RE => qr/^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*(?:[ \t]*,[ \t]*[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*)*\z/a;
+Readonly my $VARY_RE             => qr/^[A-Za-z0-9\-_*, \t]{0,1024}\z/a;
+Readonly my $VARY_FIELD          => 'Accept-Language';
 
 # Seconds a web service may keep us waiting; LWP's own default is 180
 Readonly my $DEFAULT_TIMEOUT => 10;
@@ -1455,6 +1460,272 @@ sub requested_language {
 	return $self->{_rlanguage};
 }
 
+=head2 lookup_chain
+
+Returns the language tags to try for this visitor, best first, following the
+"lookup" scheme of RFC 4647 (section 3.4).
+
+The visitor's choices are taken from the same place as for L</language>:
+the C<lang> parameter, then C<Accept-Language>, then the locale when run on
+the command line. Each choice, in the order of its C<q> value, is followed by
+ever shorter forms of itself. For
+C<Accept-Language: zh-Hant-TW, fr-CA;q=0.8> the answer is
+
+    ('zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr')
+
+Tags are given their usual spelling (C<zh-Hant-TW>), C<_> becomes C<->, and
+C<en-uk> becomes C<en-GB>. A tag given C<q=0> is left out, as are C<*> and
+anything that is not a language tag. Each tag holds only letters, digits and
+C<->, so it is safe to use in a file name.
+
+The list is empty when the visitor expresses no preference. The visitor's IP
+address is not used.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {}
+
+=head4 Output
+
+    {
+        type => 'arrayref',	# returned as a list
+    }
+
+=head3 EXAMPLE
+
+    for my $tag ($l->lookup_chain()) {
+        if(-r "messages/$tag.json") {
+            load("messages/$tag.json");
+            last;
+        }
+    }
+
+=cut
+
+sub lookup_chain
+{
+	my $self = shift;
+	local ($@, $!);
+
+	my $wanted = $self->_what_language();
+	return () unless(defined($wanted));
+
+	# Tags refused with q=0 must not come back as the short form of another
+	my %refused;
+	for my $item (split(/,/, $wanted)) {
+		if($item =~ /^\s*([^;\s]+)\s*;\s*q\s*=\s*0(?:\.0{0,3})?\s*\z/i) {
+			my $tag = $1;
+			$refused{lc(_canonical_tag($tag))} = 1 if($tag =~ $RANGE_RE);
+		}
+	}
+
+	$wanted = _acceptable_tags($wanted);
+	return () unless(defined($wanted));
+
+	my (@chain, %seen);
+	for my $token (@{$self->_sorted_tokens($wanted)}) {
+		my $range = $token->[0];
+		next unless($range =~ $RANGE_RE);
+		my @subtags = split(/-/, _canonical_tag($range));
+		while(@subtags) {
+			my $tag = join('-', @subtags);
+			push @chain, $tag unless($refused{lc($tag)} || $seen{lc($tag)}++);
+			pop @subtags;
+			# A lone letter or digit only introduces what followed it
+			pop @subtags while(@subtags && (length($subtags[-1]) == 1));
+		}
+	}
+	return @chain;
+}
+
+=head2 lookup($default)
+
+Returns the entry of your C<supported> list that best suits the visitor, by
+RFC 4647 lookup: the first tag of L</lookup_chain> that is in the list. The
+comparison ignores case and treats C<_> as C<->. The answer is spelt as in
+your list.
+
+When there is none, returns C<$default>, or C<undef> if you give none.
+
+This is stricter and simpler than L</language>, and does not change what that
+returns. A visitor asking for C<en-GB> gets your C<en>, but one asking for
+C<en> does not get your C<en-GB>: list both if you want that. Unlike
+L</language>, it works with tags such as C<zh-Hant> and C<es-419>.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        default => { type => 'string', optional => 1, position => 0 },
+    }
+
+=head4 Output
+
+    {
+        type     => 'string',
+        optional => 1,
+    }
+
+=head3 EXAMPLE
+
+    my $l = CGI::Lingua->new(supported => ['en', 'zh-Hant']);
+    # Accept-Language: zh-Hant-TW
+    print $l->lookup('en'), "\n";	# zh-Hant
+
+=cut
+
+sub lookup
+{
+	my ($self, $default) = @_;
+
+	my %supported;
+	for my $entry (ref($self->{_supported}) ? @{$self->{_supported}} : $self->{_supported}) {
+		(my $key = lc($entry)) =~ tr/_/-/;
+		$supported{$key} //= $entry;
+	}
+
+	for my $tag ($self->lookup_chain()) {
+		return $supported{lc($tag)} if(exists($supported{lc($tag)}));
+	}
+	return $default;
+}
+
+=head2 content_language
+
+Returns the tag of the language negotiated by L</language>, for the HTTP
+C<Content-Language> header or the HTML C<lang> attribute: for example C<'en'>
+or C<'en-GB'>.
+
+Returns C<undef> when L</language> is C<'Unknown'>.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {}
+
+=head4 Output
+
+    {
+        type     => 'string',
+        optional => 1,
+    }
+
+=head3 EXAMPLE
+
+    my $tag = $l->content_language() // 'en';
+    print qq{<html lang="$tag">\n};
+
+=cut
+
+sub content_language
+{
+	my $self = shift;
+
+	my $code = $self->language_code_alpha2();
+	return undef unless($code);
+	my $region = $self->sublanguage_code_alpha2();
+	return $region ? "$code-" . uc($region) : $code;
+}
+
+=head2 language_headers
+
+Returns the HTTP headers that describe the choice of language, as a list of
+names and values:
+
+    ('Content-Language' => 'en-GB', 'Vary' => 'Accept-Language')
+
+C<Vary> tells caches that the page depends on the C<Accept-Language> header of
+the request, so it is always returned. C<Content-Language> is left out when
+there is no language to name.
+
+Takes these optional arguments, as a list:
+
+=over 4
+
+=item * C<vary>
+
+The C<Vary> value your program already has, for example C<'Cookie'>.
+C<Accept-Language> is added to it unless it is there, or the value is C<*>.
+
+=item * C<content_language>
+
+The tag of the language you are really sending, if it is not
+L</content_language>, for example the answer from L</lookup($default)>.
+
+=back
+
+B<Caching:> if the language can come from the visitor's IP address (no
+C<dont_use_ip>), C<Vary> cannot express that, so do not let shared caches keep
+the page (for example send C<Cache-Control: private>).
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        vary             => { type => 'string', optional => 1 },
+        content_language => { type => 'string', optional => 1 },
+    }
+
+=head4 Output
+
+    {
+        type => 'arrayref',	# returned as a list
+    }
+
+=head3 EXAMPLE
+
+    my %headers = $l->language_headers(vary => 'Cookie');
+    print "$_: $headers{$_}\r\n" for sort keys %headers;
+
+    # Name the language found by lookup()
+    my @headers = $l->language_headers(content_language => $l->lookup('en'));
+
+=head3 MESSAGES
+
+These are warnings. C<language_headers()> does not die.
+
+    "language_headers: ignoring an invalid vary value"
+        - vary holds characters that do not belong in a list of header names
+    "language_headers: ignoring an invalid content_language"
+        - content_language is not a language tag, or a list of them; no
+          Content-Language header is returned
+
+=cut
+
+sub language_headers
+{
+	my ($self, %args) = @_;
+	my @headers;
+
+	my $language = $args{'content_language'};
+	if(defined($language) && (ref($language) || ($language !~ $CONTENT_LANGUAGE_RE))) {
+		$self->_warn({ warning => 'language_headers: ignoring an invalid content_language' });
+		$language = undef;
+	} elsif(!defined($language)) {
+		$language = $self->content_language();
+	}
+	push @headers, 'Content-Language' => $language if(defined($language));
+
+	# Both arguments go into a response header: no CR or LF
+	my $vary = $args{'vary'} // '';
+	if(ref($vary) || ($vary !~ $VARY_RE)) {
+		$self->_warn({ warning => 'language_headers: ignoring an invalid vary value' });
+		$vary = '';
+	}
+	my @fields = grep { length } split(/[\s,]+/, $vary);
+	unless(grep { ($_ eq '*') || (lc($_) eq lc($VARY_FIELD)) } @fields) {
+		push @fields, $VARY_FIELD;
+	}
+	push @headers, 'Vary' => join(', ', @fields);
+
+	return @headers;
+}
+
 # -- _find_language ---------------------------------------------------------
 # Purpose:      Populate _slanguage, _rlanguage, _sublanguage, and the
 #               various code fields by working through the detection pipeline:
@@ -1476,22 +1747,8 @@ sub _find_language
 
 	my $http_accept_language = $self->_what_language();
 
-	# RFC 7231 section 5.3.1: q=0 means "not acceptable", so drop those tags
-	# before matching, or "fr;q=0, en;q=0.5" would choose French.  A q value
-	# outside the RFC grammar (0 to 1, at most three decimals: "q=abc",
-	# "q=1e309", "q=-1") makes the tag malformed, so drop it too, rather than
-	# let I18N::AcceptLanguage guess and warn.
 	if(defined($http_accept_language) && ($http_accept_language =~ /;\s*q\s*=/i)) {
-		my @acceptable;
-		for my $tag (split(/\s*,\s*/, $http_accept_language)) {
-			if($tag =~ /;\s*q\s*=\s*(\S*?)\s*\z/i) {
-				my $q = $1;
-				next unless $q =~ /^(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/;
-				next if $q == 0;
-			}
-			push @acceptable, $tag;
-		}
-		$http_accept_language = @acceptable ? join(',', @acceptable) : undef;
+		$http_accept_language = _acceptable_tags($http_accept_language);
 		$self->_debug('Accept-Language after dropping unacceptable tags: ', $http_accept_language // '(none)');
 	}
 
@@ -1540,6 +1797,52 @@ sub _find_language
 
 	# Fall back to the official language of the visitor's country
 	$self->_find_language_from_ip($http_accept_language);
+}
+
+# -- _acceptable_tags -------------------------------------------------------
+# Purpose:      Drop the tags that must not be matched.
+# Entry:        $header -- validated Accept-Language value.
+# Exit:         The header without them, or undef if none is left.
+# Notes:        RFC 7231 section 5.3.1: q=0 means "not acceptable", so
+#               "fr;q=0, en;q=0.5" must not choose French.  A q value outside
+#               the RFC grammar (0 to 1, at most three decimals: "q=abc",
+#               "q=1e309", "q=-1") makes the tag malformed, so it goes too,
+#               rather than let I18N::AcceptLanguage guess and warn.
+sub _acceptable_tags
+{
+	my $header = shift;
+
+	my @acceptable;
+	for my $tag (split(/\s*,\s*/, $header)) {
+		if($tag =~ /;\s*q\s*=\s*(\S*?)\s*\z/i) {
+			my $q = $1;
+			next unless $q =~ /^(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/;
+			next if $q == 0;
+		}
+		push @acceptable, $tag;
+	}
+	return @acceptable ? join(',', @acceptable) : undef;
+}
+
+# -- _canonical_tag ---------------------------------------------------------
+# Purpose:      The usual spelling of a language tag (BCP 47 section 2.1.1):
+#               "ZH_hant_tw" is "zh-Hant-TW".
+# Entry:        $tag -- matches $RANGE_RE.
+sub _canonical_tag
+{
+	my @subtags = split(/[-_]/, lc(shift));
+	my $private;
+	for my $subtag (@subtags[1 .. $#subtags]) {
+		$private = 1 if(length($subtag) == 1);
+		next if($private);
+		if(length($subtag) == 2) {
+			$subtag = uc($subtag);
+		} elsif((length($subtag) == 4) && ($subtag =~ /^[a-z]/)) {
+			$subtag = ucfirst($subtag);
+		}
+	}
+	my $rc = join('-', @subtags);
+	return (lc($rc) eq $DEPRECATED_EN_UK) ? _canonical_tag($CANONICAL_EN_GB) : $rc;
 }
 
 # -- _accept_language_match ------------------------------------------------

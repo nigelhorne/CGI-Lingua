@@ -2440,6 +2440,39 @@ subtest 'timeout: a service that never answers is given up on' => sub {
 	_reset_mocks();
 };
 
+subtest '_canonical_tag and lookup_chain: spellings and hostile ranges' => sub {
+	my $canonical = \&CGI::Lingua::_canonical_tag;
+	is($canonical->('ZH_hant_tw'), 'zh-Hant-TW', 'language, script, region');
+	is($canonical->('en-uk'), 'en-GB', 'the deprecated tag');
+	is($canonical->('ES-419'), 'es-419', 'numeric region');
+	is($canonical->('de-CH-x-PHONEBK'), 'de-CH-x-phonebk', 'private use stays lower case');
+
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zh-Hant-CN-x-private1-private2');
+	is_deeply([ _basic_obj()->lookup_chain() ], [
+		'zh-Hant-CN-x-private1-private2', 'zh-Hant-CN-x-private1', 'zh-Hant-CN', 'zh-Hant', 'zh'
+	], 'the RFC 4647 example');
+
+	$ENV{HTTP_ACCEPT_LANGUAGE} = '*, ..=1, -, en-, a.b, fr;q=2, de;q=0.5, DE, it';
+	is_deeply([ _basic_obj()->lookup_chain() ], [ 'de', 'it' ], 'junk is skipped, q orders, no repeats');
+};
+
+subtest 'language_headers: an existing Vary value' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'fr');
+	my $l = _basic_obj();
+	for my $case (
+		[ undef, 'Accept-Language' ],
+		[ '', 'Accept-Language' ],
+		[ 'accept-language', 'accept-language' ],
+		[ 'Cookie ,Accept-Encoding', 'Cookie, Accept-Encoding, Accept-Language' ],
+		[ '*', '*' ],
+	) {
+		my %headers = $l->language_headers(vary => $case->[0]);
+		is($headers{'Vary'}, $case->[1], $case->[0] // 'undef');
+	}
+	my %headers = $l->language_headers(content_language => 'zh-Hant, en');
+	is($headers{'Content-Language'}, 'zh-Hant, en', 'the caller names what it sends');
+};
+
 # -- _load_mmdb / _mmdb_record -------------------------------------------------
 
 # A stand-in for IP::Geolocation::MMDB / MaxMind::DB::Reader: answers from a

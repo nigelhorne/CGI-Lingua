@@ -151,6 +151,15 @@ my %LEDGER = map { $_ => 1 } (
 	'time_zone: warn "... rate limit reached; not asking it for N seconds"',
 	'new: croak "timezone_providers must be an array ref or a provider name"',
 	'new: croak "ip_api_key contains invalid characters"',
+	'lookup_chain: returns tags, best first',
+	'lookup_chain: returns an empty list',
+	'lookup: returns the supported entry',
+	'lookup: returns the default',
+	'content_language: returns a tag',
+	'content_language: returns undef',
+	'language_headers: returns Content-Language and Vary',
+	'language_headers: warn "language_headers: ignoring an invalid vary value"',
+	'language_headers: warn "language_headers: ignoring an invalid content_language"',
 	q{new: warn "Ignoring timeout '...': not a positive number of seconds; using 10"},
 	q{new: warn "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"},
 	'time_zone: warn "JSON::Parse is absent; cannot read ip-api.com answers"',
@@ -1377,6 +1386,52 @@ subtest 'ledger new: time_zone() arguments that cannot be used' => sub {
 	CGI::Lingua->new(supported => ['en'], logger => \@log, timezone_providers => ['nosuch']);
 	ok((grep { $_->{message} =~ /^Ignoring 'nosuch' in timezone_providers: not a known provider/ } @log), 'exact warning');
 	_hit(q{new: warn "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"});
+};
+
+# -- lookup() and the response headers ------------------------------------------
+
+subtest 'ledger lookup: RFC 4647 fallback chains' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zh-hant-tw, fr-CA;q=0.8, fr;q=0, *;q=0.1');
+	my $l = CGI::Lingua->new(supported => ['en', 'zh_Hant']);
+	is_deeply([ $l->lookup_chain() ], [ 'zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA' ], 'truncated; q=0 and * left out');
+	_hit('lookup_chain: returns tags, best first');
+	is($l->lookup('en'), 'zh_Hant', 'spelt as in the supported list');
+	_hit('lookup: returns the supported entry');
+
+	$ENV{HTTP_ACCEPT_LANGUAGE} = 'de';
+	$l = CGI::Lingua->new(supported => ['en']);
+	is($l->lookup('en'), 'en', 'default');
+	my @in_list = $l->lookup();
+	is_deeply(\@in_list, [ undef ], 'one undef without a default');
+	_hit('lookup: returns the default');
+
+	delete $ENV{HTTP_ACCEPT_LANGUAGE};
+	is_deeply([ CGI::Lingua->new(supported => ['en'])->lookup_chain() ], [], 'no preference');
+	_hit('lookup_chain: returns an empty list');
+};
+
+subtest 'ledger language_headers: the response headers' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-gb');
+	my $l = CGI::Lingua->new(supported => ['en-gb'], dont_use_ip => 1);
+	is($l->content_language(), 'en-GB', 'tag');
+	_hit('content_language: returns a tag');
+	is_deeply([ $l->language_headers() ], [ 'Content-Language' => 'en-GB', 'Vary' => 'Accept-Language' ], 'headers');
+	_hit('language_headers: returns Content-Language and Vary');
+
+	my ($bad, $spy) = _spied(['en-gb']);
+	is_deeply([ $bad->language_headers(vary => "Cookie\r\nX-Evil: 1", content_language => "fr\nX-Evil: 1") ],
+		[ 'Vary' => 'Accept-Language' ], 'hostile values do not reach a header');
+	for my $what ('vary value', 'content_language') {
+		ok($spy->logged('warn', qr/^language_headers: ignoring an invalid $what$/), 'exact warning');
+	}
+	_hit('language_headers: warn "language_headers: ignoring an invalid vary value"');
+	_hit('language_headers: warn "language_headers: ignoring an invalid content_language"');
+
+	$ENV{HTTP_ACCEPT_LANGUAGE} = 'xx';
+	$l = CGI::Lingua->new(supported => ['en'], dont_use_ip => 1);
+	ok(!defined($l->content_language()), 'nothing to name');
+	_hit('content_language: returns undef');
+	is_deeply([ $l->language_headers(vary => 'Cookie') ], [ 'Vary' => 'Cookie, Accept-Language' ], 'Vary only');
 };
 
 # -- is_rtl() / text_direction() -----------------------------------------------
