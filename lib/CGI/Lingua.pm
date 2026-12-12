@@ -27,8 +27,6 @@ our $VERSION = '0.89';
 #	plus bcp47() / lang_attribute() for the HTML lang attribute.
 # TODO: Number, currency and date formatting helpers from the negotiated
 #	locale (CLDR via Locale::CLDR, optional).
-# TODO: Script detection (zh-Hant / zh-Hans, sr-Latn) and RTL by script
-#	rather than by language.
 # TODO: Proper 3-letter and UN M.49 regions (es-419, en-029); these are the
 #	remaining TODO tests (t/es_419.t, t/en_029.t).
 #
@@ -242,8 +240,41 @@ my %COUNTRY_SHORT_NAMES = (
 	ve => 'Venezuela',
 );
 
-Readonly my %RTL_LANGS           => (map { $_ => 1 }  # ISO 639-1 codes whose primary script is RTL
-	qw(ar dv fa he ku ps sd ug ur yi));
+# Scripts written from right to left (ISO 15924)
+Readonly my %RTL_SCRIPTS => map { $_ => 1 } qw(Adlm Arab Hebr Mand Nkoo Rohg Samr Syrc Thaa Yezi);
+
+# The script a language is usually written in, after CLDR's "likely subtags".
+# Languages not listed use Latn.  Kurdish (ku) is Arab here although much of it
+# is written in Latn, as is_rtl() has always said it is right to left.
+Readonly my %LANGUAGE_SCRIPTS => (
+	(map { $_ => 'Arab' } qw(ar ckb fa ks ku prs ps sd ug ur)),
+	(map { $_ => 'Cyrl' } qw(ba be bg ce cv kk ky mk mn os ru sr tg tt uk)),
+	(map { $_ => 'Deva' } qw(hi kok mai mr ne sa)),
+	(map { $_ => 'Ethi' } qw(am ti)),
+	(map { $_ => 'Beng' } qw(as bn)),
+	(map { $_ => 'Tibt' } qw(bo dz)),
+	(map { $_ => 'Hebr' } qw(he iw ji yi)),
+	dv => 'Thaa', el => 'Grek', gu => 'Gujr', hy => 'Armn', ja => 'Jpan',
+	ka => 'Geor', km => 'Khmr', kn => 'Knda', ko => 'Kore', lo => 'Laoo',
+	ml => 'Mlym', my => 'Mymr', nqo => 'Nkoo', or => 'Orya', pa => 'Guru',
+	si => 'Sinh', syr => 'Syrc', ta => 'Taml', te => 'Telu', th => 'Thai',
+	yue => 'Hant', zh => 'Hans',
+);
+
+# Where a language is usually written in another script
+Readonly my %REGION_SCRIPTS => (
+	'az-IR' => 'Arab', 'az-RU' => 'Cyrl', 'ha-SD' => 'Arab', 'kk-CN' => 'Arab',
+	'ku-SY' => 'Latn', 'ku-TR' => 'Latn', 'ky-CN' => 'Arab', 'mn-CN' => 'Mong',
+	'pa-PK' => 'Arab', 'sd-IN' => 'Deva', 'sr-ME' => 'Latn', 'sr-RO' => 'Latn',
+	'sr-TR' => 'Latn', 'tg-PK' => 'Arab', 'ug-KZ' => 'Cyrl', 'ug-MN' => 'Cyrl',
+	'uz-AF' => 'Arab', 'yue-CN' => 'Hans', 'zh-HK' => 'Hant', 'zh-MO' => 'Hant',
+	'zh-TW' => 'Hant',
+);
+
+# The script named by a POSIX locale's modifier, as in "sr_RS@latin"
+Readonly my %LOCALE_MODIFIER_SCRIPTS => (
+	cyrillic => 'Cyrl', devanagari => 'Deva', latin => 'Latn',
+);
 
 =head1 NAME
 
@@ -3584,22 +3615,111 @@ sub _read_zone_file
 	return $zone;
 }
 
-=head2 is_rtl
+=head2 script($tag)
 
-Returns C<1> if the chosen language is written from right to left,
-and C<0> if it is not.
+Returns the script a language is written in, as an ISO 15924 code such as
+C<'Latn'>, C<'Cyrl'>, C<'Arab'>, C<'Hans'> or C<'Hant'>.
 
-The right-to-left languages are Arabic (C<ar>), Dhivehi (C<dv>),
-Persian (C<fa>), Hebrew (C<he>), Kurdish (C<ku>), Pashto (C<ps>),
-Sindhi (C<sd>), Uyghur (C<ug>), Urdu (C<ur>) and Yiddish (C<yi>).
+With a language tag, it answers for that tag:
 
-When no language was found, it returns C<0>.
+=over 4
+
+=item 1. the script the tag names (C<sr-Latn> is C<Latn>);
+
+=item 2. else the usual script of the language in that region
+(C<zh-TW> is C<Hant>, C<pa-PK> is C<Arab>);
+
+=item 3. else the usual script of the language (C<zh> is C<Hans>, C<sr> is
+C<Cyrl>). A language not known to use another script is taken to use
+C<Latn>.
+
+=back
+
+Without a tag (or with C<undef>), it answers for the language negotiated by
+L</language>, using what the visitor said about it: the script or region of
+their highest-priority tag in that language, or a locale such as
+C<sr_RS@latin> on the command line. If they said nothing about that language,
+the region comes from their country when it is already known.
+
+Returns C<undef> when there is no language, or C<$tag> is not a language tag.
+
+A tag with a script, such as C<zh-Hant>, in your C<supported> list is not
+matched by L</language>; use L</lookup($default)> for those, and give its
+answer to this method.
 
 =head3 API SPECIFICATION
 
 =head4 Input
 
-    {}
+    {
+        tag => { type => 'string', optional => 1, position => 0 },
+    }
+
+=head4 Output
+
+    {
+        type     => 'string',
+        matches  => qr/^[A-Z][a-z]{3}$/,
+        optional => 1,
+    }
+
+=head3 EXAMPLE
+
+    $l->script('zh-TW');	# Hant
+    $l->script('sr');	# Cyrl
+    $l->script('sr-Latn-RS');	# Latn
+
+    # Accept-Language: sr-Latn
+    my $l = CGI::Lingua->new(supported => ['sr']);
+    print $l->script(), "\n";	# Latn
+
+=cut
+
+sub script
+{
+	my ($self, $tag) = @_;
+	local ($@, $!);
+
+	return _tag_script($tag) if(defined($tag));
+
+	my $code = $self->language_code_alpha2();
+	return undef unless($code);
+
+	# What the visitor asked for says more than what was matched
+	my ($preferred) = grep { /^\Q$code\E(?:-|\z)/i } $self->lookup_chain();
+
+	if($self->{_what_language_from_locale}) {
+		if(my $script = $self->_locale_script($code)) {
+			return $script;
+		}
+	}
+	return _tag_script($preferred) if(defined($preferred));
+
+	my $region = $self->sublanguage_code_alpha2() // $self->{_country} // '';
+	return _tag_script(($region =~ /^[A-Za-z]{2}\z/) ? "$code-$region" : $code);
+}
+
+=head2 is_rtl($tag)
+
+Returns C<1> if a language is written from right to left, and C<0> if it is
+not. It goes by the script (see L</script($tag)>), not by the language alone:
+C<az> is left to right, but C<az-IR> and C<az-Arab> are right to left; Kurdish
+(C<ku>) is right to left, but C<ku-TR> and C<ku-Latn> are not.
+
+C<$tag> is a language tag, such as the answer from L</lookup($default)>.
+Without one, the negotiated language is used; when there is none, the answer
+is C<0>.
+
+The right-to-left scripts are Adlam, Arabic, Hanifi Rohingya, Hebrew,
+Mandaic, N'Ko, Samaritan, Syriac, Thaana and Yezidi.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        tag => { type => 'string', optional => 1, position => 0 },
+    }
 
 =head4 Output
 
@@ -3613,27 +3733,32 @@ When no language was found, it returns C<0>.
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'ar';
     my $l = CGI::Lingua->new(supported => ['ar', 'en']);
     print $l->is_rtl();   # 1
+    print $l->is_rtl('pa-PK');   # 1
 
 =cut
 
 sub is_rtl
 {
-	my $self = shift;
-	return $RTL_LANGS{$self->language_code_alpha2() // ''} ? 1 : 0;
+	my ($self, $tag) = @_;
+
+	return $RTL_SCRIPTS{$self->script($tag) // ''} ? 1 : 0;
 }
 
-=head2 text_direction
+=head2 text_direction($tag)
 
-Returns C<'rtl'> (right to left) or C<'ltr'> (left to right) for the chosen
-language. You can use the value directly in the HTML C<dir> attribute.
+Returns C<'rtl'> (right to left) or C<'ltr'> (left to right), as
+L</is_rtl($tag)> decides it. You can use the value directly in the HTML C<dir>
+attribute.
 
-When no language was found, it returns C<'ltr'>.
+When there is no language, it returns C<'ltr'>.
 
 =head3 API SPECIFICATION
 
 =head4 Input
 
-    {}
+    {
+        tag => { type => 'string', optional => 1, position => 0 },
+    }
 
 =head4 Output
 
@@ -3652,8 +3777,47 @@ When no language was found, it returns C<'ltr'>.
 
 sub text_direction
 {
-	my $self = shift;
-	return $self->is_rtl() ? 'rtl' : 'ltr';
+	my ($self, $tag) = @_;
+	return $self->is_rtl($tag) ? 'rtl' : 'ltr';
+}
+
+# -- _tag_script -----------------------------------------------------------
+# Purpose:      The script of a language tag: named, else implied by the
+#               language and region.
+# Entry:        $tag -- anything; need not have been checked.
+# Exit:         "Latn" and so on, or undef if $tag is not a language tag.
+sub _tag_script
+{
+	my $tag = shift;
+
+	return undef if(ref($tag) || ($tag !~ $RANGE_RE));
+	my ($language, @subtags) = split(/[-_]/, lc($tag));
+	return undef unless($language =~ /^[a-z]{2,3}\z/);
+
+	my $region;
+	for my $subtag (@subtags) {
+		last if(length($subtag) == 1);	# extensions and private use follow
+		return ucfirst($subtag) if($subtag =~ /^[a-z]{4}\z/);
+		$region //= uc($subtag) if($subtag =~ /^[a-z]{2}\z/);
+	}
+	return ($region && $REGION_SCRIPTS{"$language-$region"}) || $LANGUAGE_SCRIPTS{$language} || 'Latn';
+}
+
+# -- _locale_script --------------------------------------------------------
+# Purpose:      The script named by the locale the language came from
+#               ("sr_RS@latin"), which _locale_tag does not keep.
+# Entry:        $code -- the negotiated language.
+# Exit:         "Latn" and so on, or undef.
+sub _locale_script
+{
+	my ($self, $code) = @_;
+
+	my $env = $self->_env();
+	# The same variable _what_language() used: the first that is set
+	my ($locale) = grep { defined($_) && length($_) } map { $env->{$_} } @LOCALE_VARS;
+
+	return undef unless(defined($locale) && ($locale =~ /^\Q$code\E(?![A-Za-z])[A-Za-z0-9_.\-]*\@([a-z]+)\z/i));
+	return $LOCALE_MODIFIER_SCRIPTS{lc($1)};
 }
 
 =head2 plural_category($n)
@@ -4465,13 +4629,14 @@ C<"Can't open ... with IP::Geolocation::MMDB or MaxMind::DB::Reader; not using i
 
 =over 4
 
-=item * B<is_rtl() covers primary-script RTL languages only>
+=item * B<Scripts come from a small built-in table>
 
-C<is_rtl()> returns true for the 10 ISO 639-1 codes whose overwhelmingly
-dominant script is right-to-left.  Languages with script variants (e.g.
-Azerbaijani C<az>, which uses Latin in modern Azerbaijan but Arabic in Iran)
-are treated as LTR.  If you serve content in multiple scripts of the same
-language, inspect the sublanguage or Accept-Language header directly.
+L</script($tag)> knows the common languages and regions, not all of CLDR.
+
+=item * B<language() does not match tags that name a script>
+
+C<zh-Hant> or C<sr-Latn> in C<supported> are found by L</lookup($default)>,
+not by L</language>.
 
 =item * B<plural_category() uses embedded CLDR rules, not Locale::CLDR>
 
@@ -4620,7 +4785,8 @@ You do not need it to use the module.
     PLURAL   ::= zero | one | two | few | many | other
     GEO      ::= unknown | absent | present
     DIR      ::= ltr | rtl
-    RTL_LANGS == { ar, dv, fa, he, ku, ps, sd, ug, ur, yi }
+    RTL_SCRIPTS == { Adlm, Arab, Hebr, Mand, Nkoo, Rohg, Samr, Syrc, Thaa, Yezi }
+    script : LANGTAG ⇸ SCRIPT   -- named, else likely for language and region
 
     ⊥ marks a value that has not been worked out yet (or is undef).
 
@@ -4809,7 +4975,8 @@ You do not need it to use the module.
     │ EnsureResolved
     │ result! : {0, 1}
     ├───────────────────────────────────────────────────────────────
-    │ result! = 1 ⇔ code2' ∈ RTL_LANGS
+    │ tag? : LANGTAG ∪ {⊥}
+    │ result! = 1 ⇔ script(tag? or negotiated) ∈ RTL_SCRIPTS
     └───────────────────────────────────────────────────────────────
 
 =head2 text_direction
@@ -4865,7 +5032,7 @@ After that, the part does not change (it is remembered).
 
 Part 1: the language (used by language(), sublanguage(),
 language_code_alpha2(), sublanguage_code_alpha2(), requested_language(),
-is_rtl(), text_direction(), plural_category(), translation_file())
+script(), is_rtl(), text_direction(), plural_category(), translation_file())
 
                                   new()
                                     |

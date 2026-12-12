@@ -2435,8 +2435,10 @@ subtest 'timeout: a service that never answers is given up on' => sub {
 	my $start = [ Time::HiRes::gettimeofday() ];
 	ok(!defined($l->time_zone()), 'no zone');
 	cmp_ok(Time::HiRes::tv_interval($start), '<', 8, 'gave up long before 180 seconds');
-	ok((grep { /^127\.0\.0\.1:\d+ lookup failed: .*timeout/i } $spy->messages('warn')), 'timeout warned')
-		or diag(explain([ $spy->messages('warn') ]));
+	# The reason is the platform's own wording, and need not say "timeout"
+	my @warnings = $spy->messages('warn');
+	ok((grep { /^127\.0\.0\.1:\d+ lookup failed: / } @warnings), 'failure warned')
+		or diag('warnings: ', join(' | ', @warnings));
 	_reset_mocks();
 };
 

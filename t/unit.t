@@ -152,6 +152,8 @@ my %LEDGER = map { $_ => 1 } (
 	'new: croak "timezone_providers must be an array ref or a provider name"',
 	'new: croak "ip_api_key contains invalid characters"',
 	'lookup_chain: returns tags, best first',
+	'script: returns a script code',
+	'script: returns undef',
 	'from_env: croak "from_env: env must be a hash reference"',
 	'from_env: returns CGI::Lingua object',
 	'lookup_chain: returns an empty list',
@@ -1434,6 +1436,56 @@ subtest 'ledger language_headers: the response headers' => sub {
 	ok(!defined($l->content_language()), 'nothing to name');
 	_hit('content_language: returns undef');
 	is_deeply([ $l->language_headers(vary => 'Cookie') ], [ 'Vary' => 'Cookie, Accept-Language' ], 'Vary only');
+};
+
+# -- script() ------------------------------------------------------------------
+
+subtest 'ledger script: from a tag' => sub {
+	local %ENV = ();
+	my $l = CGI::Lingua->new(supported => ['en']);
+	my %expect = (
+		'zh' => 'Hans', 'zh-CN' => 'Hans', 'zh_TW' => 'Hant', 'zh-HK' => 'Hant', 'zh-Hans-TW' => 'Hans',
+		'sr' => 'Cyrl', 'sr-Latn' => 'Latn', 'SR-latn-rs' => 'Latn', 'sr-ME' => 'Latn',
+		'az' => 'Latn', 'az-IR' => 'Arab', 'az-Arab' => 'Arab', 'fr' => 'Latn', 'en-x-arab' => 'Latn',
+	);
+	for my $tag (sort keys %expect) {
+		returns_ok($l->script($tag), { type => 'string', matches => qr/^[A-Z][a-z]{3}$/ }, 'POD Output schema');
+		is($l->script($tag), $expect{$tag}, $tag);
+	}
+	_hit('script: returns a script code');
+
+	for my $bad ('', '-', 'e', 'english', 'zh TW', ['zh']) {
+		my @got = $l->script($bad);
+		is_deeply(\@got, [ undef ], 'not a tag');
+	}
+	_hit('script: returns undef');
+
+	my %rtl = ('ar' => 1, 'he' => 1, 'ku' => 1, 'ku-TR' => 0, 'ku-Latn' => 0, 'pa' => 0, 'pa-PK' => 1, 'ar-Latn' => 0, 'en' => 0);
+	for my $tag (sort keys %rtl) {
+		is($l->is_rtl($tag), $rtl{$tag}, "is_rtl($tag)");
+		is($l->text_direction($tag), $rtl{$tag} ? 'rtl' : 'ltr', "text_direction($tag)");
+	}
+};
+
+subtest 'ledger script: of the negotiated language' => sub {
+	my $of = sub {
+		my ($env, @supported) = @_;
+		return CGI::Lingua->from_env($env, supported => \@supported, dont_use_ip => 1);
+	};
+	my $al = sub { $of->({ HTTP_ACCEPT_LANGUAGE => $_[0] }, $_[1]) };
+
+	is($al->('zh-TW', 'zh')->script(), 'Hant', 'region the visitor gave');
+	is($al->('zh', 'zh')->script(), 'Hans', 'language alone');
+	is($al->('sr-Latn-RS', 'sr')->script(), 'Latn', 'script the visitor gave');
+	is($al->('az-Arab', 'az')->text_direction(), 'rtl', 'direction follows the script');
+	is($of->({ LANG => 'sr_RS.UTF-8@latin' }, 'sr')->script(), 'Latn', 'locale modifier');
+	is($of->({ LANG => 'sr_RS.UTF-8' }, 'sr')->script(), 'Cyrl', 'locale without one');
+
+	my $none = $al->('xx', 'en');
+	ok(!defined($none->script()), 'no language, no script');
+	is($none->is_rtl(), 0, 'left to right');
+	is($none->is_rtl('he'), 1, 'but a tag is still answered');
+	is($al->('ar', 'ar')->is_rtl(undef), 1, 'undef means the negotiated language');
 };
 
 # -- from_env() ----------------------------------------------------------------

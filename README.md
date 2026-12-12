@@ -1289,23 +1289,86 @@ These are warnings. `time_zone()` does not die.
 5. Warn "Couldn't determine the timezone" and return undef if all fail
 ```
 
-### Is\_Rtl
+### Script($Tag)
 
-Returns `1` if the chosen language is written from right to left,
-and `0` if it is not.
+Returns the script a language is written in, as an ISO 15924 code such as
+`'Latn'`, `'Cyrl'`, `'Arab'`, `'Hans'` or `'Hant'`.
 
-The right-to-left languages are Arabic (`ar`), Dhivehi (`dv`),
-Persian (`fa`), Hebrew (`he`), Kurdish (`ku`), Pashto (`ps`),
-Sindhi (`sd`), Uyghur (`ug`), Urdu (`ur`) and Yiddish (`yi`).
+With a language tag, it answers for that tag:
 
-When no language was found, it returns `0`.
+- 1. the script the tag names (`sr-Latn` is `Latn`);
+- 2. else the usual script of the language in that region
+(`zh-TW` is `Hant`, `pa-PK` is `Arab`);
+- 3. else the usual script of the language (`zh` is `Hans`, `sr` is
+`Cyrl`). A language not known to use another script is taken to use
+`Latn`.
+
+Without a tag (or with `undef`), it answers for the language negotiated by
+["language"](#language), using what the visitor said about it: the script or region of
+their highest-priority tag in that language, or a locale such as
+`sr_RS@latin` on the command line. If they said nothing about that language,
+the region comes from their country when it is already known.
+
+Returns `undef` when there is no language, or `$tag` is not a language tag.
+
+A tag with a script, such as `zh-Hant`, in your `supported` list is not
+matched by ["language"](#language); use ["lookup($default)"](#lookup-default) for those, and give its
+answer to this method.
 
 #### Api Specification
 
 ##### Input
 
+```perl
+{
+    tag => { type => 'string', optional => 1, position => 0 },
+}
 ```
-{}
+
+##### Output
+
+```perl
+{
+    type     => 'string',
+    matches  => qr/^[A-Z][a-z]{3}$/,
+    optional => 1,
+}
+```
+
+#### Example
+
+```perl
+$l->script('zh-TW');        # Hant
+$l->script('sr');   # Cyrl
+$l->script('sr-Latn-RS');   # Latn
+
+# Accept-Language: sr-Latn
+my $l = CGI::Lingua->new(supported => ['sr']);
+print $l->script(), "\n";   # Latn
+```
+
+### Is\_Rtl($Tag)
+
+Returns `1` if a language is written from right to left, and `0` if it is
+not. It goes by the script (see ["script($tag)"](#script-tag)), not by the language alone:
+`az` is left to right, but `az-IR` and `az-Arab` are right to left; Kurdish
+(`ku`) is right to left, but `ku-TR` and `ku-Latn` are not.
+
+`$tag` is a language tag, such as the answer from ["lookup($default)"](#lookup-default).
+Without one, the negotiated language is used; when there is none, the answer
+is `0`.
+
+The right-to-left scripts are Adlam, Arabic, Hanifi Rohingya, Hebrew,
+Mandaic, N'Ko, Samaritan, Syriac, Thaana and Yezidi.
+
+#### Api Specification
+
+##### Input
+
+```perl
+{
+    tag => { type => 'string', optional => 1, position => 0 },
+}
 ```
 
 ##### Output
@@ -1323,21 +1386,25 @@ When no language was found, it returns `0`.
 local $ENV{HTTP_ACCEPT_LANGUAGE} = 'ar';
 my $l = CGI::Lingua->new(supported => ['ar', 'en']);
 print $l->is_rtl();   # 1
+print $l->is_rtl('pa-PK');   # 1
 ```
 
-### Text\_Direction
+### Text\_Direction($Tag)
 
-Returns `'rtl'` (right to left) or `'ltr'` (left to right) for the chosen
-language. You can use the value directly in the HTML `dir` attribute.
+Returns `'rtl'` (right to left) or `'ltr'` (left to right), as
+["is\_rtl($tag)"](#is_rtl-tag) decides it. You can use the value directly in the HTML `dir`
+attribute.
 
-When no language was found, it returns `'ltr'`.
+When there is no language, it returns `'ltr'`.
 
 #### Api Specification
 
 ##### Input
 
-```
-{}
+```perl
+{
+    tag => { type => 'string', optional => 1, position => 0 },
+}
 ```
 
 ##### Output
@@ -1695,13 +1762,14 @@ installations can, with `local`:
 
 ## Limitations
 
-- **is\_rtl() covers primary-script RTL languages only**
+- **Scripts come from a small built-in table**
 
-    `is_rtl()` returns true for the 10 ISO 639-1 codes whose overwhelmingly
-    dominant script is right-to-left.  Languages with script variants (e.g.
-    Azerbaijani `az`, which uses Latin in modern Azerbaijan but Arabic in Iran)
-    are treated as LTR.  If you serve content in multiple scripts of the same
-    language, inspect the sublanguage or Accept-Language header directly.
+    ["script($tag)"](#script-tag) knows the common languages and regions, not all of CLDR.
+
+- **language() does not match tags that name a script**
+
+    `zh-Hant` or `sr-Latn` in `supported` are found by ["lookup($default)"](#lookup-default),
+    not by ["language"](#language).
 
 - **plural\_category() uses embedded CLDR rules, not Locale::CLDR**
 
@@ -1836,7 +1904,8 @@ LC2      == CC2
 PLURAL   ::= zero | one | two | few | many | other
 GEO      ::= unknown | absent | present
 DIR      ::= ltr | rtl
-RTL_LANGS == { ar, dv, fa, he, ku, ps, sd, ug, ur, yi }
+RTL_SCRIPTS == { Adlm, Arab, Hebr, Mand, Nkoo, Rohg, Samr, Syrc, Thaa, Yezi }
+script : LANGTAG ⇸ SCRIPT   -- named, else likely for language and region
 
 ⊥ marks a value that has not been worked out yet (or is undef).
 
@@ -2045,7 +2114,8 @@ where CC2↑ is CC2 in upper case, and canon(::ffff:a.b.c.d) = a.b.c.d.
 │ EnsureResolved
 │ result! : {0, 1}
 ├───────────────────────────────────────────────────────────────
-│ result! = 1 ⇔ code2' ∈ RTL_LANGS
+│ tag? : LANGTAG ∪ {⊥}
+│ result! = 1 ⇔ script(tag? or negotiated) ∈ RTL_SCRIPTS
 └───────────────────────────────────────────────────────────────
 ```
 
@@ -2108,7 +2178,7 @@ After that, the part does not change (it is remembered).
 
 Part 1: the language (used by language(), sublanguage(),
 language\_code\_alpha2(), sublanguage\_code\_alpha2(), requested\_language(),
-is\_rtl(), text\_direction(), plural\_category(), translation\_file())
+script(), is\_rtl(), text\_direction(), plural\_category(), translation\_file())
 
 ```
                               new()

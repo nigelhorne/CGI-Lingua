@@ -11,10 +11,15 @@ Revision history for CGI-Lingua
 	- time_zone() asks its web service with LWP::UserAgent::Throttled, now a
 	  prerequisite, instead of LWP::Simple::WithCache or LWP::Simple, so
 	  answers are no longer cached on disc; give new() a cache
+	- is_rtl() and text_direction() go by the script, so the visitor's region
+	  or script counts: Kurdish from Turkey or Syria, or ku-Latn, is now left
+	  to right, and az-IR, az-Arab and pa-PK are right to left.  Both also
+	  accept a language tag
 	[ Enhancement ]
 	- New geo_providers argument to new(): choose the web services that
 	  country() asks, including your own
 	- New timeout argument to new()
+	- New script() method: Latn, Cyrl, Arab, Hans, Hant and so on
 	- New from_env() constructor for PSGI / Plack: the request comes from a
 	  hash instead of %ENV
 	- New lookup() and lookup_chain() methods: RFC 4647 "lookup" fallback
