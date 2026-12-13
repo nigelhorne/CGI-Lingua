@@ -20,163 +20,164 @@ https://pjcj.net
 <h1>Branch Coverage</h1>
 <table>
 <tr><td class="h" align="right">File:</td><td align="left">blib/lib/CGI/Lingua.pm</td></tr>
-<tr><td class="h" align="right">Coverage:</td><td align="left" class="c1">87.8%</td></tr>
+<tr><td class="h" align="right">Coverage:</td><td align="left" class="c1">88.2%</td></tr>
 </table>
 <div><br/></div>
 <table>
 <tr><th>line</th><th>%</th><th colspan="2">coverage</th><th>branch</th></tr>
-<tr><td class="h"><a id="L718">718</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $class) { }</td></tr>
+<tr><td class="h"><a id="L788">788</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $class) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (ref $class) { }</td></tr>
-<tr><td class="h"><a id="L719">719</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($params)</td></tr>
-<tr><td class="h"><a id="L723">723</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (&amp;Scalar::Util::blessed($logger) and $logger-&gt;can(&quot;error&quot;))</td></tr>
-<tr><td class="h"><a id="L731">731</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if defined $params-&gt;{&#39;supported&#39;}</td></tr>
-<tr><td class="h"><a id="L732">732</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;geo_providers&#39;})</td></tr>
-<tr><td class="h"><a id="L735">735</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;timezone_providers&#39;})</td></tr>
-<tr><td class="h"><a id="L739">739</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;timeout&#39;})</td></tr>
-<tr><td class="h"><a id="L748">748</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;logger&#39;} and &amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}))</td></tr>
-<tr><td class="h"><a id="L749">749</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($params-&gt;{&#39;logger&#39;}-&gt;can(&quot;warn&quot;) and $params-&gt;{&#39;logger&#39;}-&gt;can(&quot;info&quot;) and $params-&gt;{&#39;logger&#39;}-&gt;can(&quot;error&quot;))</td></tr>
-<tr><td class="h"><a id="L761">761</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (exists $params-&gt;{&#39;_env&#39;})</td></tr>
-<tr><td class="h"><a id="L769">769</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($bad_cache)</td></tr>
-<tr><td class="h"><a id="L778">778</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($bad_cache)</td></tr>
-<tr><td class="h"><a id="L780">780</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
-<tr><td class="h"><a id="L789">789</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;supported&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L791">791</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $params-&gt;{&#39;supported&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L789">789</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($params)</td></tr>
+<tr><td class="h"><a id="L793">793</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (&amp;Scalar::Util::blessed($logger) and $logger-&gt;can(&quot;error&quot;))</td></tr>
+<tr><td class="h"><a id="L801">801</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if defined $params-&gt;{&#39;supported&#39;}</td></tr>
+<tr><td class="h"><a id="L802">802</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;geo_providers&#39;})</td></tr>
+<tr><td class="h"><a id="L805">805</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;timezone_providers&#39;})</td></tr>
+<tr><td class="h"><a id="L809">809</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;timeout&#39;})</td></tr>
+<tr><td class="h"><a id="L818">818</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;logger&#39;} and &amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}))</td></tr>
+<tr><td class="h"><a id="L819">819</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($params-&gt;{&#39;logger&#39;}-&gt;can(&quot;warn&quot;) and $params-&gt;{&#39;logger&#39;}-&gt;can(&quot;info&quot;) and $params-&gt;{&#39;logger&#39;}-&gt;can(&quot;error&quot;))</td></tr>
+<tr><td class="h"><a id="L831">831</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (exists $params-&gt;{&#39;_env&#39;})</td></tr>
+<tr><td class="h"><a id="L839">839</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($bad_cache)</td></tr>
+<tr><td class="h"><a id="L848">848</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($bad_cache)</td></tr>
+<tr><td class="h"><a id="L850">850</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
+<tr><td class="h"><a id="L859">859</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $params-&gt;{&#39;supported&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L861">861</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $params-&gt;{&#39;supported&#39;}) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (length $params-&gt;{&#39;supported&#39;} &lt; 2 or length $params-&gt;{&#39;supported&#39;} &gt; 5) { }</td></tr>
-<tr><td class="h"><a id="L792">792</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $params-&gt;{&#39;supported&#39;} ne &quot;ARRAY&quot;)</td></tr>
-<tr><td class="h"><a id="L799">799</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $logger = $params-&gt;{&#39;logger&#39;})</td></tr>
-<tr><td class="h"><a id="L810">810</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $info and not &amp;Scalar::Util::blessed($info) &amp;&amp; ($info-&gt;can(&#39;lang&#39;) || $info-&gt;can(&#39;AUTOLOAD&#39;)))</td></tr>
-<tr><td class="h"><a id="L819">819</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $params-&gt;{&#39;supported&#39;} ? :</td></tr>
-<tr><td class="h"><a id="L821">821</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $entry and not ref $entry and $entry =~ /$SUPPORTED_RE/)</td></tr>
-<tr><td class="h"><a id="L822">822</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (lc $entry eq $DEPRECATED_EN_UK)</td></tr>
-<tr><td class="h"><a id="L825">825</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
-<tr><td class="h"><a id="L836">836</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
-<tr><td class="h"><a id="L867">867</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$env ? :</td></tr>
-<tr><td class="h"><a id="L876">876</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($cache and $request-&gt;{&#39;REMOTE_ADDR&#39;})</td></tr>
-<tr><td class="h"><a id="L879">879</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $key and my $frozen = _cache_call($params, $cache, &quot;get&quot;, $key))</td></tr>
-<tr><td class="h"><a id="L884">884</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $rc eq &quot;HASH&quot;)</td></tr>
-<tr><td class="h"><a id="L886">886</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $rc-&gt;{$_}</td></tr>
-<tr><td class="h"><a id="L888">888</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (@bad) { }</td></tr>
-<tr><td class="h"><a id="L890">890</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
-<tr><td class="h"><a id="L901">901</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (_info_lang($info))</td></tr>
-<tr><td class="h"><a id="L982">982</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $env eq &quot;HASH&quot;</td></tr>
-<tr><td class="h"><a id="L986">986</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ref $class</td></tr>
-<tr><td class="h"><a id="L989">989</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $env-&gt;{$_}</td></tr>
-<tr><td class="h"><a id="L991">991</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless $params</td></tr>
-<tr><td class="h"><a id="L1021">1021</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $wanted</td></tr>
-<tr><td class="h"><a id="L1022">1022</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $wanted eq &quot;ARRAY&quot;</td></tr>
-<tr><td class="h"><a id="L1026">1026</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $entry and not ref $entry and exists $builtins-&gt;{$entry})</td></tr>
-<tr><td class="h"><a id="L1030">1030</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $entry eq &quot;HASH&quot;)</td></tr>
-<tr><td class="h"><a id="L1032">1032</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $url and not ref $url and $url =~ /$PROVIDER_URL_RE/)</td></tr>
-<tr><td class="h"><a id="L1034">1034</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (defined $field and not ref $field and $field =~ /$PROVIDER_FIELD_RE/)</td></tr>
-<tr><td class="h"><a id="L1041">1041</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $entry ? :</td></tr>
-<tr><td class="h"><a id="L1043">1043</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($logger) and $logger-&gt;can(&#39;warn&#39;)) { }</td></tr>
-<tr><td class="h"><a id="L1072">1072</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not defined $key or not ref $key and $key eq &quot;&quot;</td></tr>
-<tr><td class="h"><a id="L1073">1073</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ref $key or not $key =~ /$API_KEY_RE/</td></tr>
-<tr><td class="h"><a id="L1089">1089</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $value</td></tr>
-<tr><td class="h"><a id="L1090">1090</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not ref $value and $value =~ /$TIMEOUT_RE/ and $1 &gt; 0</td></tr>
-<tr><td class="h"><a id="L1093">1093</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($logger) and $logger-&gt;can(&#39;warn&#39;)) { }</td></tr>
-<tr><td class="h"><a id="L1119">1119</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $ip</td></tr>
-<tr><td class="h"><a id="L1126">1126</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined($l = _info_lang($info)) or defined($l = $class-&gt;_what_language($env)))</td></tr>
-<tr><td class="h"><a id="L1128">1128</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if length $l</td></tr>
-<tr><td class="h"><a id="L1134">1134</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $params-&gt;{&#39;supported&#39;} eq &#39;ARRAY&#39; ? :</td></tr>
-<tr><td class="h"><a id="L1135">1135</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if defined $_ and not ref $_</td></tr>
-<tr><td class="h"><a id="L1150">1150</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $raw and not ref $raw</td></tr>
-<tr><td class="h"><a id="L1151">1151</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$raw =~ /$IP_SHAPE_RE/ ? :</td></tr>
-<tr><td class="h"><a id="L1171">1171</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if eval {
+<tr><td class="h"><a id="L862">862</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $params-&gt;{&#39;supported&#39;} ne &quot;ARRAY&quot;)</td></tr>
+<tr><td class="h"><a id="L869">869</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $logger = $params-&gt;{&#39;logger&#39;})</td></tr>
+<tr><td class="h"><a id="L880">880</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $info and not &amp;Scalar::Util::blessed($info) &amp;&amp; ($info-&gt;can(&#39;lang&#39;) || $info-&gt;can(&#39;AUTOLOAD&#39;)))</td></tr>
+<tr><td class="h"><a id="L889">889</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $params-&gt;{&#39;supported&#39;} ? :</td></tr>
+<tr><td class="h"><a id="L891">891</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $entry and not ref $entry and $entry =~ /$SUPPORTED_RE/)</td></tr>
+<tr><td class="h"><a id="L892">892</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (lc $entry eq $DEPRECATED_EN_UK)</td></tr>
+<tr><td class="h"><a id="L895">895</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
+<tr><td class="h"><a id="L906">906</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
+<tr><td class="h"><a id="L937">937</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$env ? :</td></tr>
+<tr><td class="h"><a id="L946">946</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($cache and $request-&gt;{&#39;REMOTE_ADDR&#39;})</td></tr>
+<tr><td class="h"><a id="L949">949</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $key and my $frozen = _cache_call($params, $cache, &quot;get&quot;, $key))</td></tr>
+<tr><td class="h"><a id="L954">954</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $rc eq &quot;HASH&quot;)</td></tr>
+<tr><td class="h"><a id="L956">956</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $rc-&gt;{$_}</td></tr>
+<tr><td class="h"><a id="L958">958</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (@bad) { }</td></tr>
+<tr><td class="h"><a id="L960">960</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($params-&gt;{&#39;logger&#39;}) and $params-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
+<tr><td class="h"><a id="L971">971</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (_info_lang($info))</td></tr>
+<tr><td class="h"><a id="L1053">1053</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $env eq &quot;HASH&quot;</td></tr>
+<tr><td class="h"><a id="L1057">1057</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ref $class</td></tr>
+<tr><td class="h"><a id="L1060">1060</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $env-&gt;{$_}</td></tr>
+<tr><td class="h"><a id="L1062">1062</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless $params</td></tr>
+<tr><td class="h"><a id="L1092">1092</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $wanted</td></tr>
+<tr><td class="h"><a id="L1093">1093</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $wanted eq &quot;ARRAY&quot;</td></tr>
+<tr><td class="h"><a id="L1097">1097</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $entry and not ref $entry and exists $builtins-&gt;{$entry})</td></tr>
+<tr><td class="h"><a id="L1101">1101</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $entry eq &quot;HASH&quot;)</td></tr>
+<tr><td class="h"><a id="L1103">1103</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $url and not ref $url and $url =~ /$PROVIDER_URL_RE/)</td></tr>
+<tr><td class="h"><a id="L1105">1105</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (defined $field and not ref $field and $field =~ /$PROVIDER_FIELD_RE/)</td></tr>
+<tr><td class="h"><a id="L1112">1112</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $entry ? :</td></tr>
+<tr><td class="h"><a id="L1114">1114</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($logger) and $logger-&gt;can(&#39;warn&#39;)) { }</td></tr>
+<tr><td class="h"><a id="L1143">1143</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not defined $key or not ref $key and $key eq &quot;&quot;</td></tr>
+<tr><td class="h"><a id="L1144">1144</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ref $key or not $key =~ /$API_KEY_RE/</td></tr>
+<tr><td class="h"><a id="L1160">1160</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $value</td></tr>
+<tr><td class="h"><a id="L1161">1161</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not ref $value and $value =~ /$TIMEOUT_RE/ and $1 &gt; 0</td></tr>
+<tr><td class="h"><a id="L1164">1164</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($logger) and $logger-&gt;can(&#39;warn&#39;)) { }</td></tr>
+<tr><td class="h"><a id="L1190">1190</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $ip</td></tr>
+<tr><td class="h"><a id="L1197">1197</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined($l = _info_lang($info)) or defined($l = $class-&gt;_what_language($env)))</td></tr>
+<tr><td class="h"><a id="L1199">1199</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if length $l</td></tr>
+<tr><td class="h"><a id="L1205">1205</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $params-&gt;{&#39;supported&#39;} eq &#39;ARRAY&#39; ? :</td></tr>
+<tr><td class="h"><a id="L1206">1206</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if defined $_ and not ref $_</td></tr>
+<tr><td class="h"><a id="L1221">1221</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $raw and not ref $raw</td></tr>
+<tr><td class="h"><a id="L1222">1222</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$raw =~ /$IP_SHAPE_RE/ ? :</td></tr>
+<tr><td class="h"><a id="L1242">1242</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 $rc = $cache-&gt;$method(@args);
 1
 }
 }</td></tr>
-<tr><td class="h"><a id="L1176">1176</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (&amp;Scalar::Util::blessed($self)) { }</td></tr>
+<tr><td class="h"><a id="L1247">1247</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (&amp;Scalar::Util::blessed($self)) { }</td></tr>
 <tr><td class="h"></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">elsif (ref $self eq &#39;HASH&#39; and &amp;Scalar::Util::blessed($self-&gt;{&#39;logger&#39;}) and $self-&gt;{&#39;logger&#39;}-&gt;can(&#39;warn&#39;)) { }</td></tr>
-<tr><td class="h"><a id="L1197">1197</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $info</td></tr>
-<tr><td class="h"><a id="L1200">1200</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless eval {
+<tr><td class="h"><a id="L1268">1268</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $info</td></tr>
+<tr><td class="h"><a id="L1271">1271</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 $lang = $info-&gt;lang;
 1
 }
 }</td></tr>
-<tr><td class="h"><a id="L1201">1201</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $lang and length $lang</td></tr>
-<tr><td class="h"><a id="L1205">1205</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not ref $lang and $lang =~ /$ACCEPT_LANG_RE/</td></tr>
-<tr><td class="h"><a id="L1206">1206</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ref $self</td></tr>
-<tr><td class="h"><a id="L1225">1225</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not defined $value or not ref $value and $value =~ /$re/</td></tr>
-<tr><td class="h"><a id="L1236">1236</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (defined $^V and $^V ge &quot;v5.14.0&quot;)</td></tr>
-<tr><td class="h"><a id="L1237">1237</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ${^GLOBAL_PHASE} eq &quot;DESTRUCT&quot;</td></tr>
-<tr><td class="h"><a id="L1240">1240</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless ref $self</td></tr>
-<tr><td class="h"><a id="L1243">1243</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $request-&gt;{&#39;REMOTE_ADDR&#39;}</td></tr>
-<tr><td class="h"><a id="L1246">1246</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $cache</td></tr>
-<tr><td class="h"><a id="L1255">1255</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $key</td></tr>
-<tr><td class="h"><a id="L1256">1256</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;_cache_call($cache, &quot;get&quot;, $key)</td></tr>
-<tr><td class="h"><a id="L1329">1329</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
-<tr><td class="h"><a id="L1417">1417</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
-<tr><td class="h"><a id="L1457">1457</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
-<tr><td class="h"><a id="L1521">1521</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
-<tr><td class="h"><a id="L1568">1568</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_rlanguage&#39;}</td></tr>
-<tr><td class="h"><a id="L1624">1624</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $wanted</td></tr>
-<tr><td class="h"><a id="L1629">1629</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($item =~ /^\s*([^;\s]+)\s*;\s*q\s*=\s*0(?:\.0{0,3})?\s*\z/i)</td></tr>
-<tr><td class="h"><a id="L1631">1631</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if $tag =~ /$RANGE_RE/</td></tr>
-<tr><td class="h"><a id="L1636">1636</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $wanted</td></tr>
-<tr><td class="h"><a id="L1641">1641</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $range =~ /$RANGE_RE/</td></tr>
-<tr><td class="h"><a id="L1645">1645</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $refused{lc $tag} or $seen{lc $tag}++</td></tr>
-<tr><td class="h"><a id="L1696">1696</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">ref $self-&gt;{&#39;_supported&#39;} ? :</td></tr>
-<tr><td class="h"><a id="L1702">1702</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if exists $supported{lc $tag}</td></tr>
-<tr><td class="h"><a id="L1740">1740</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
-<tr><td class="h"><a id="L1742">1742</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$region ? :</td></tr>
-<tr><td class="h"><a id="L1817">1817</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $language and ref $language || !($language =~ /$CONTENT_LANGUAGE_RE/)) { }</td></tr>
+<tr><td class="h"><a id="L1272">1272</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $lang and length $lang</td></tr>
+<tr><td class="h"><a id="L1276">1276</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not ref $lang and $lang =~ /$ACCEPT_LANG_RE/</td></tr>
+<tr><td class="h"><a id="L1277">1277</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ref $self</td></tr>
+<tr><td class="h"><a id="L1296">1296</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if not defined $value or not ref $value and $value =~ /$re/</td></tr>
+<tr><td class="h"><a id="L1307">1307</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (defined $^V and $^V ge &quot;v5.14.0&quot;)</td></tr>
+<tr><td class="h"><a id="L1308">1308</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ${^GLOBAL_PHASE} eq &quot;DESTRUCT&quot;</td></tr>
+<tr><td class="h"><a id="L1311">1311</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless ref $self</td></tr>
+<tr><td class="h"><a id="L1314">1314</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $request-&gt;{&#39;REMOTE_ADDR&#39;}</td></tr>
+<tr><td class="h"><a id="L1317">1317</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $cache</td></tr>
+<tr><td class="h"><a id="L1326">1326</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $key</td></tr>
+<tr><td class="h"><a id="L1327">1327</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;_cache_call($cache, &quot;get&quot;, $key)</td></tr>
+<tr><td class="h"><a id="L1400">1400</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
+<tr><td class="h"><a id="L1488">1488</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
+<tr><td class="h"><a id="L1528">1528</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
+<tr><td class="h"><a id="L1592">1592</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
+<tr><td class="h"><a id="L1635">1635</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
+<tr><td class="h"><a id="L1682">1682</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_rlanguage&#39;}</td></tr>
+<tr><td class="h"><a id="L1738">1738</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $wanted</td></tr>
+<tr><td class="h"><a id="L1743">1743</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($item =~ /^\s*([^;\s]+)\s*;\s*q\s*=\s*0(?:\.0{0,3})?\s*\z/i)</td></tr>
+<tr><td class="h"><a id="L1745">1745</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if $tag =~ /$RANGE_RE/</td></tr>
+<tr><td class="h"><a id="L1750">1750</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $wanted</td></tr>
+<tr><td class="h"><a id="L1755">1755</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $range =~ /$RANGE_RE/</td></tr>
+<tr><td class="h"><a id="L1759">1759</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $refused{lc $tag} or $seen{lc $tag}++</td></tr>
+<tr><td class="h"><a id="L1810">1810</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">ref $self-&gt;{&#39;_supported&#39;} ? :</td></tr>
+<tr><td class="h"><a id="L1816">1816</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if exists $supported{lc $tag}</td></tr>
+<tr><td class="h"><a id="L1854">1854</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
+<tr><td class="h"><a id="L1856">1856</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$region ? :</td></tr>
+<tr><td class="h"><a id="L1931">1931</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $language and ref $language || !($language =~ /$CONTENT_LANGUAGE_RE/)) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (not defined $language) { }</td></tr>
-<tr><td class="h"><a id="L1823">1823</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $language</td></tr>
-<tr><td class="h"><a id="L1827">1827</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $vary or not $vary =~ /$VARY_RE/)</td></tr>
-<tr><td class="h"><a id="L1832">1832</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $_ eq &quot;*&quot;</td></tr>
+<tr><td class="h"><a id="L1937">1937</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $language</td></tr>
+<tr><td class="h"><a id="L1941">1941</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $vary or not $vary =~ /$VARY_RE/)</td></tr>
+<tr><td class="h"><a id="L1946">1946</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $_ eq &quot;*&quot;</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (grep {lc $_ eq lc $VARY_FIELD unless $_ eq &quot;*&quot;;} @fields)</td></tr>
-<tr><td class="h"><a id="L1861">1861</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $http_accept_language and $http_accept_language =~ /;\s*q\s*=/i)</td></tr>
-<tr><td class="h"><a id="L1866">1866</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $http_accept_language)</td></tr>
-<tr><td class="h"><a id="L1876">1876</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($http_accept_language =~ s/(?&lt;![A-Za-z0-9-])\Q$DEPRECATED_EN_UK\E(?![A-Za-z0-9-])/$CANONICAL_EN_GB/gi)</td></tr>
-<tr><td class="h"><a id="L1885">1885</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($l) { }</td></tr>
+<tr><td class="h"><a id="L1975">1975</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $http_accept_language and $http_accept_language =~ /;\s*q\s*=/i)</td></tr>
+<tr><td class="h"><a id="L1980">1980</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $http_accept_language)</td></tr>
+<tr><td class="h"><a id="L1990">1990</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($http_accept_language =~ s/(?&lt;![A-Za-z0-9-])\Q$DEPRECATED_EN_UK\E(?![A-Za-z0-9-])/$CANONICAL_EN_GB/gi)</td></tr>
+<tr><td class="h"><a id="L1999">1999</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($l) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($http_accept_language =~ /;/) { }</td></tr>
-<tr><td class="h"><a id="L1886">1886</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;_resolve_match($l, $requested_sublanguage, $http_accept_language)</td></tr>
-<tr><td class="h"><a id="L1898">1898</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (!$self-&gt;{&#39;_rlanguage&#39;} || $self-&gt;{&#39;_rlanguage&#39;} eq &#39;Unknown&#39; and length $http_accept_language == 2 || $http_accept_language =~ /^..-..$/)</td></tr>
-<tr><td class="h"><a id="L1907">1907</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;{&#39;_dont_use_ip&#39;}</td></tr>
-<tr><td class="h"><a id="L1928">1928</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($tag =~ /;\s*q\s*=\s*(\S*?)\s*\z/i)</td></tr>
-<tr><td class="h"><a id="L1930">1930</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $q =~ /^(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/</td></tr>
-<tr><td class="h"><a id="L1931">1931</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $q == 0</td></tr>
-<tr><td class="h"><a id="L1935">1935</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">@acceptable ? :</td></tr>
-<tr><td class="h"><a id="L1947">1947</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if length $subtag == 1</td></tr>
-<tr><td class="h"><a id="L1948">1948</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $private</td></tr>
-<tr><td class="h"><a id="L1949">1949</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (length $subtag == 2) { }</td></tr>
+<tr><td class="h"><a id="L2000">2000</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;_resolve_match($l, $requested_sublanguage, $http_accept_language)</td></tr>
+<tr><td class="h"><a id="L2012">2012</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (!$self-&gt;{&#39;_rlanguage&#39;} || $self-&gt;{&#39;_rlanguage&#39;} eq &#39;Unknown&#39; and length $http_accept_language == 2 || $http_accept_language =~ /^..-(?:..|[0-9]{3})$/)</td></tr>
+<tr><td class="h"><a id="L2021">2021</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;{&#39;_dont_use_ip&#39;}</td></tr>
+<tr><td class="h"><a id="L2042">2042</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($tag =~ /;\s*q\s*=\s*(\S*?)\s*\z/i)</td></tr>
+<tr><td class="h"><a id="L2044">2044</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $q =~ /^(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/</td></tr>
+<tr><td class="h"><a id="L2045">2045</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $q == 0</td></tr>
+<tr><td class="h"><a id="L2049">2049</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">@acceptable ? :</td></tr>
+<tr><td class="h"><a id="L2061">2061</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if length $subtag == 1</td></tr>
+<tr><td class="h"><a id="L2062">2062</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $private</td></tr>
+<tr><td class="h"><a id="L2063">2063</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (length $subtag == 2) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (length $subtag == 4 and $subtag =~ /^[a-z]/) { }</td></tr>
-<tr><td class="h"><a id="L1956">1956</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">lc $rc eq $DEPRECATED_EN_UK ? :</td></tr>
-<tr><td class="h"><a id="L1979">1979</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($l and $http_accept_language =~ /-/ and not $http_accept_language =~ qr/$l/i)</td></tr>
-<tr><td class="h"><a id="L1985">1985</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($l)</td></tr>
-<tr><td class="h"><a id="L1991">1991</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($l)</td></tr>
-<tr><td class="h"><a id="L1994">1994</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $l</td></tr>
-<tr><td class="h"><a id="L2013">2013</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($token =~ s/;\s*q\s*=\s*(\d+(?:\.\d+)?)//)</td></tr>
-<tr><td class="h"><a id="L2017">2017</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if length $token</td></tr>
-<tr><td class="h"><a id="L2036">2036</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $tag =~ /^(..)-(..)$/</td></tr>
-<tr><td class="h"><a id="L2039">2039</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($i18n-&gt;accepts($base, $self-&gt;{&#39;_supported&#39;}))</td></tr>
-<tr><td class="h"><a id="L2061">2061</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $tag =~ /^..-../</td></tr>
-<tr><td class="h"><a id="L2063">2063</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($i18n-&gt;accepts($tag, $self-&gt;{&#39;_supported&#39;}))</td></tr>
-<tr><td class="h"><a id="L2084">2084</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not $l =~ /^..-../) { }</td></tr>
-<tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($l =~ /(.+)-(..)$/) { }</td></tr>
-<tr><td class="h"><a id="L2106">2106</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
-<tr><td class="h"><a id="L2114">2114</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($header =~ /..-(..)$/) { }</td></tr>
-<tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($header =~ /..-([a-z]{2,3})$/i) { }</td></tr>
-<tr><td class="h"><a id="L2119">2119</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($_locale_object_db_ok // 1)</td></tr>
-<tr><td class="h"><a id="L2121">2121</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($@) { }</td></tr>
-<tr><td class="h"><a id="L2122">2122</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if $@ =~ /database was not in/</td></tr>
-<tr><td class="h"><a id="L2130">2130</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($sl) { }</td></tr>
+<tr><td class="h"><a id="L2070">2070</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">lc $rc eq $DEPRECATED_EN_UK ? :</td></tr>
+<tr><td class="h"><a id="L2093">2093</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($l and $http_accept_language =~ /-/ and not $http_accept_language =~ qr/$l/i)</td></tr>
+<tr><td class="h"><a id="L2099">2099</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($l)</td></tr>
+<tr><td class="h"><a id="L2105">2105</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($l)</td></tr>
+<tr><td class="h"><a id="L2108">2108</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $l</td></tr>
+<tr><td class="h"><a id="L2127">2127</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($token =~ s/;\s*q\s*=\s*(\d+(?:\.\d+)?)//)</td></tr>
+<tr><td class="h"><a id="L2131">2131</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if length $token</td></tr>
+<tr><td class="h"><a id="L2150">2150</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $tag =~ /^(..)-(..|[0-9]{3}|[A-Za-z]{3})$/</td></tr>
+<tr><td class="h"><a id="L2153">2153</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if $sub =~ /^[A-Za-z]{3}\z/ and not defined $self-&gt;_region_name($sub)</td></tr>
+<tr><td class="h"><a id="L2155">2155</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($i18n-&gt;accepts($base, $self-&gt;{&#39;_supported&#39;}))</td></tr>
+<tr><td class="h"><a id="L2177">2177</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $tag =~ /^..-../</td></tr>
+<tr><td class="h"><a id="L2179">2179</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($i18n-&gt;accepts($tag, $self-&gt;{&#39;_supported&#39;}))</td></tr>
+<tr><td class="h"><a id="L2200">2200</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not $l =~ /^..-../) { }</td></tr>
+<tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($l =~ /(.+)-(..|[0-9]{3}|[A-Za-z]{3})$/) { }</td></tr>
+<tr><td class="h"><a id="L2222">2222</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_slanguage&#39;}</td></tr>
+<tr><td class="h"><a id="L2230">2230</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($header =~ /..-(..)$/) { }</td></tr>
+<tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($header =~ /..-([0-9]{3}|[a-z]{3})$/i) { }</td></tr>
+<tr><td class="h"><a id="L2236">2236</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $region =~ /^[0-9]/ or defined $self-&gt;_region_name($region)</td></tr>
+<tr><td class="h"><a id="L2240">2240</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($sl) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($requested_sublanguage) { }</td></tr>
-<tr><td class="h"><a id="L2133">2133</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $c = $self-&gt;_code2countryname($requested_sublanguage)) { }</td></tr>
-<tr><td class="h"><a id="L2161">2161</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $accepts</td></tr>
-<tr><td class="h"><a id="L2168">2168</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $accepts</td></tr>
-<tr><td class="h"><a id="L2175">2175</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($variety =~ /[a-z]{2,3}/ and not defined $self-&gt;{&#39;_sublanguage&#39;})</td></tr>
-<tr><td class="h"><a id="L2180">2180</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;})</td></tr>
-<tr><td class="h"><a id="L2184">2184</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $from_cache) { }</td></tr>
+<tr><td class="h"><a id="L2243">2243</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $c = $self-&gt;_region_name($requested_sublanguage)) { }</td></tr>
+<tr><td class="h"><a id="L2271">2271</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $accepts</td></tr>
+<tr><td class="h"><a id="L2278">2278</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $accepts</td></tr>
+<tr><td class="h"><a id="L2284">2284</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless (defined $self-&gt;{&#39;_sublanguage&#39;})</td></tr>
+<tr><td class="h"><a id="L2290">2290</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;} and $is_alpha2)</td></tr>
+<tr><td class="h"><a id="L2294">2294</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not $is_alpha2) { }</td></tr>
+<tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (defined $from_cache) { }</td></tr>
 <tr><td class="h"></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">elsif ($_locale_object_db_ok // 1) { }</td></tr>
-<tr><td class="h"><a id="L2190">2190</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $language_name and length $language_name</td></tr>
-<tr><td class="h"><a id="L2196">2196</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless eval {
+<tr><td class="h"><a id="L2303">2303</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless defined $language_name and length $language_name</td></tr>
+<tr><td class="h"><a id="L2309">2309</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;my $db = &quot;Locale::Object::DB&quot;-&gt;new;
 my(@results) = @{$db-&gt;lookup(&quot;table&quot;, &quot;country&quot;, &quot;result_column&quot;, &quot;name&quot;, &quot;search_column&quot;, &quot;code_alpha2&quot;, &quot;value&quot;, $variety);};
@@ -190,116 +191,117 @@ else {
 1
 }
 }</td></tr>
-<tr><td class="h"><a id="L2205">2205</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $results[0]) { }</td></tr>
-<tr><td class="h"><a id="L2212">2212</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($db_error)</td></tr>
-<tr><td class="h"><a id="L2213">2213</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if $db_error =~ /database was not in/</td></tr>
-<tr><td class="h"><a id="L2219">2219</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($db_error or not defined $language_name)</td></tr>
-<tr><td class="h"><a id="L2220">2220</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if $db_error</td></tr>
-<tr><td class="h"><a id="L2225">2225</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $language_name) { }</td></tr>
-<tr><td class="h"><a id="L2232">2232</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;} and not defined $from_cache)</td></tr>
-<tr><td class="h"><a id="L2247">2247</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (defined $self-&gt;{&#39;_sublanguage&#39;})</td></tr>
-<tr><td class="h"><a id="L2272">2272</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $country and my $c = $self-&gt;_what_language)</td></tr>
-<tr><td class="h"><a id="L2273">2273</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($c =~ /^(..)_(..)/) { }</td></tr>
+<tr><td class="h"><a id="L2318">2318</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $results[0]) { }</td></tr>
+<tr><td class="h"><a id="L2325">2325</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($db_error)</td></tr>
+<tr><td class="h"><a id="L2326">2326</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if $db_error =~ /database was not in/</td></tr>
+<tr><td class="h"><a id="L2332">2332</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($db_error or not defined $language_name)</td></tr>
+<tr><td class="h"><a id="L2333">2333</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if $db_error</td></tr>
+<tr><td class="h"><a id="L2338">2338</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $language_name) { }</td></tr>
+<tr><td class="h"><a id="L2345">2345</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;} and $is_alpha2 and not defined $from_cache)</td></tr>
+<tr><td class="h"><a id="L2360">2360</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (defined $self-&gt;{&#39;_sublanguage&#39;})</td></tr>
+<tr><td class="h"><a id="L2363">2363</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if length $variety == 2</td></tr>
+<tr><td class="h"><a id="L2386">2386</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $country and my $c = $self-&gt;_what_language)</td></tr>
+<tr><td class="h"><a id="L2387">2387</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($c =~ /^(..)_(..)/) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($self-&gt;{&#39;_what_language_from_locale&#39;} and $c =~ /^[A-Za-z]{2,3}-([A-Za-z]{2})\z/) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($c =~ /^(..)$/) { }</td></tr>
-<tr><td class="h"><a id="L2281">2281</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $country</td></tr>
-<tr><td class="h"><a id="L2286">2286</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;})</td></tr>
-<tr><td class="h"><a id="L2290">2290</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($from_cache) { }</td></tr>
-<tr><td class="h"><a id="L2295">2295</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($l)</td></tr>
-<tr><td class="h"><a id="L2297">2297</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $l)</td></tr>
-<tr><td class="h"><a id="L2300">2300</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if $language_name</td></tr>
-<tr><td class="h"><a id="L2307">2307</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $language_name</td></tr>
-<tr><td class="h"><a id="L2309">2309</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $self-&gt;{&#39;_rlanguage&#39;} or $self-&gt;{&#39;_rlanguage&#39;} eq &quot;Unknown&quot;)</td></tr>
-<tr><td class="h"><a id="L2313">2313</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (exists $self-&gt;{&#39;_slanguage&#39;} and $self-&gt;{&#39;_slanguage&#39;} ne &quot;Unknown&quot;)</td></tr>
-<tr><td class="h"><a id="L2316">2316</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($language_name and $language_code2 and not defined $http_accept_language) { }</td></tr>
-<tr><td class="h"><a id="L2324">2324</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($code)</td></tr>
-<tr><td class="h"><a id="L2325">2325</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($http_accept_language and $http_accept_language ne $self-&gt;{&#39;_rlanguage&#39;})</td></tr>
-<tr><td class="h"><a id="L2329">2329</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($code)</td></tr>
-<tr><td class="h"><a id="L2331">2331</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_rlanguage&#39;} =~ /(.+)\s\(.+/)</td></tr>
-<tr><td class="h"><a id="L2332">2332</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (not defined $http_accept_language or $1 ne $self-&gt;{&#39;_rlanguage&#39;})</td></tr>
-<tr><td class="h"><a id="L2337">2337</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($code)</td></tr>
-<tr><td class="h"><a id="L2346">2346</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($code)</td></tr>
-<tr><td class="h"><a id="L2348">2348</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_slanguage&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L2359">2359</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $self-&gt;{&#39;_slanguage_code_alpha2&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L2395">2395</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $country</td></tr>
+<tr><td class="h"><a id="L2400">2400</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;})</td></tr>
+<tr><td class="h"><a id="L2404">2404</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($from_cache) { }</td></tr>
+<tr><td class="h"><a id="L2409">2409</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($l)</td></tr>
+<tr><td class="h"><a id="L2411">2411</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $l)</td></tr>
+<tr><td class="h"><a id="L2414">2414</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if $language_name</td></tr>
+<tr><td class="h"><a id="L2421">2421</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $language_name</td></tr>
+<tr><td class="h"><a id="L2423">2423</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $self-&gt;{&#39;_rlanguage&#39;} or $self-&gt;{&#39;_rlanguage&#39;} eq &quot;Unknown&quot;)</td></tr>
+<tr><td class="h"><a id="L2427">2427</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (exists $self-&gt;{&#39;_slanguage&#39;} and $self-&gt;{&#39;_slanguage&#39;} ne &quot;Unknown&quot;)</td></tr>
+<tr><td class="h"><a id="L2430">2430</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($language_name and $language_code2 and not defined $http_accept_language) { }</td></tr>
+<tr><td class="h"><a id="L2438">2438</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($code)</td></tr>
+<tr><td class="h"><a id="L2439">2439</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($http_accept_language and $http_accept_language ne $self-&gt;{&#39;_rlanguage&#39;})</td></tr>
+<tr><td class="h"><a id="L2443">2443</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($code)</td></tr>
+<tr><td class="h"><a id="L2445">2445</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_rlanguage&#39;} =~ /(.+)\s\(.+/)</td></tr>
+<tr><td class="h"><a id="L2446">2446</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (not defined $http_accept_language or $1 ne $self-&gt;{&#39;_rlanguage&#39;})</td></tr>
+<tr><td class="h"><a id="L2451">2451</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($code)</td></tr>
+<tr><td class="h"><a id="L2460">2460</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($code)</td></tr>
+<tr><td class="h"><a id="L2462">2462</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_slanguage&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L2473">2473</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $self-&gt;{&#39;_slanguage_code_alpha2&#39;}) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (not defined $from_cache and $self-&gt;{&#39;_cache&#39;} and defined $self-&gt;{&#39;_slanguage_code_alpha2&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L2382">2382</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">/^(.+)-/ ? :</td></tr>
-<tr><td class="h"><a id="L2384">2384</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (exists $base_languages{$language_string})</td></tr>
-<tr><td class="h"><a id="L2400">2400</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $self ? :</td></tr>
-<tr><td class="h"><a id="L2402">2402</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $self)</td></tr>
-<tr><td class="h"><a id="L2404">2404</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_what_language&#39;})</td></tr>
-<tr><td class="h"><a id="L2408">2408</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $info = $self-&gt;{&#39;_info&#39;})</td></tr>
-<tr><td class="h"><a id="L2409">2409</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $rc = _info_lang($info, $self))</td></tr>
-<tr><td class="h"><a id="L2416">2416</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $raw_lang = $env-&gt;{&#39;HTTP_ACCEPT_LANGUAGE&#39;})</td></tr>
-<tr><td class="h"><a id="L2420">2420</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($raw_lang =~ /$ACCEPT_LANG_RE/) { }</td></tr>
+<tr><td class="h"><a id="L2496">2496</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">/^(.+)-/ ? :</td></tr>
+<tr><td class="h"><a id="L2498">2498</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (exists $base_languages{$language_string})</td></tr>
+<tr><td class="h"><a id="L2514">2514</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $self ? :</td></tr>
+<tr><td class="h"><a id="L2516">2516</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $self)</td></tr>
+<tr><td class="h"><a id="L2518">2518</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_what_language&#39;})</td></tr>
+<tr><td class="h"><a id="L2522">2522</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $info = $self-&gt;{&#39;_info&#39;})</td></tr>
+<tr><td class="h"><a id="L2523">2523</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $rc = _info_lang($info, $self))</td></tr>
+<tr><td class="h"><a id="L2530">2530</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $raw_lang = $env-&gt;{&#39;HTTP_ACCEPT_LANGUAGE&#39;})</td></tr>
+<tr><td class="h"><a id="L2534">2534</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($raw_lang =~ /$ACCEPT_LANG_RE/) { }</td></tr>
 <tr><td class="h"></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">elsif (ref $self) { }</td></tr>
-<tr><td class="h"><a id="L2422">2422</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $self)</td></tr>
-<tr><td class="h"><a id="L2437">2437</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $locale and length $locale</td></tr>
-<tr><td class="h"><a id="L2443">2443</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($locale =~ /$LOCALE_RE/)</td></tr>
-<tr><td class="h"><a id="L2444">2444</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ref $self</td></tr>
-<tr><td class="h"><a id="L2452">2452</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $tag</td></tr>
-<tr><td class="h"><a id="L2453">2453</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $self)</td></tr>
-<tr><td class="h"><a id="L2473">2473</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $locale and $locale =~ /$LOCALE_TAG_RE/</td></tr>
-<tr><td class="h"><a id="L2474">2474</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">defined $2 ? :</td></tr>
-<tr><td class="h"><a id="L2598">2598</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2606">2606</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;})</td></tr>
-<tr><td class="h"><a id="L2607">2607</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;} =~ /^([A-Z]{2})\z/a) { }</td></tr>
-<tr><td class="h"><a id="L2616">2616</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;HTTP_CF_IPCOUNTRY&#39;} and $env-&gt;{&#39;HTTP_CF_IPCOUNTRY&#39;} ne &quot;XX&quot;)</td></tr>
-<tr><td class="h"><a id="L2617">2617</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;HTTP_CF_IPCOUNTRY&#39;} =~ /^([A-Z]{2})\z/a) { }</td></tr>
-<tr><td class="h"><a id="L2626">2626</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $raw_ip</td></tr>
-<tr><td class="h"><a id="L2630">2630</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $ip)</td></tr>
-<tr><td class="h"><a id="L2641">2641</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $_have_dvip)</td></tr>
-<tr><td class="h"><a id="L2643">2643</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (eval {
+<tr><td class="h"><a id="L2536">2536</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $self)</td></tr>
+<tr><td class="h"><a id="L2551">2551</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $locale and length $locale</td></tr>
+<tr><td class="h"><a id="L2557">2557</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($locale =~ /$LOCALE_RE/)</td></tr>
+<tr><td class="h"><a id="L2558">2558</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ref $self</td></tr>
+<tr><td class="h"><a id="L2566">2566</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $tag</td></tr>
+<tr><td class="h"><a id="L2567">2567</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $self)</td></tr>
+<tr><td class="h"><a id="L2587">2587</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $locale and $locale =~ /$LOCALE_TAG_RE/</td></tr>
+<tr><td class="h"><a id="L2588">2588</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">defined $2 ? :</td></tr>
+<tr><td class="h"><a id="L2712">2712</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L2720">2720</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;})</td></tr>
+<tr><td class="h"><a id="L2721">2721</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;} =~ /^([A-Z]{2})\z/a) { }</td></tr>
+<tr><td class="h"><a id="L2730">2730</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;HTTP_CF_IPCOUNTRY&#39;} and $env-&gt;{&#39;HTTP_CF_IPCOUNTRY&#39;} ne &quot;XX&quot;)</td></tr>
+<tr><td class="h"><a id="L2731">2731</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;HTTP_CF_IPCOUNTRY&#39;} =~ /^([A-Z]{2})\z/a) { }</td></tr>
+<tr><td class="h"><a id="L2740">2740</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $raw_ip</td></tr>
+<tr><td class="h"><a id="L2744">2744</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $ip)</td></tr>
+<tr><td class="h"><a id="L2755">2755</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $_have_dvip)</td></tr>
+<tr><td class="h"><a id="L2757">2757</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;require Data::Validate::IP;
 &#39;Data::Validate::IP&#39;-&gt;import(&#39;is_ipv4&#39;, &#39;is_ipv6&#39;, &#39;is_private_ip&#39;, &#39;is_loopback_ip&#39;);
 1
 }
 }) { }</td></tr>
-<tr><td class="h"><a id="L2655">2655</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (is_ipv4($ip))</td></tr>
-<tr><td class="h"><a id="L2657">2657</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($ip eq &#39;::1&#39;) { }</td></tr>
+<tr><td class="h"><a id="L2769">2769</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (is_ipv4($ip))</td></tr>
+<tr><td class="h"><a id="L2771">2771</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($ip eq &#39;::1&#39;) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($ip =~ /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (not is_ipv6($ip)) { }</td></tr>
-<tr><td class="h"><a id="L2664">2664</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (is_ipv4($ip))</td></tr>
-<tr><td class="h"><a id="L2673">2673</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (is_private_ip($ip))</td></tr>
-<tr><td class="h"><a id="L2677">2677</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (is_loopback_ip($ip))</td></tr>
-<tr><td class="h"><a id="L2683">2683</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;})</td></tr>
-<tr><td class="h"><a id="L2685">2685</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2686">2686</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not ref $self-&gt;{&#39;_country&#39;} || $self-&gt;{&#39;_country&#39;} =~ /\D/) { }</td></tr>
+<tr><td class="h"><a id="L2778">2778</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (is_ipv4($ip))</td></tr>
+<tr><td class="h"><a id="L2787">2787</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (is_private_ip($ip))</td></tr>
+<tr><td class="h"><a id="L2791">2791</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (is_loopback_ip($ip))</td></tr>
+<tr><td class="h"><a id="L2797">2797</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;})</td></tr>
+<tr><td class="h"><a id="L2799">2799</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L2800">2800</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not ref $self-&gt;{&#39;_country&#39;} || $self-&gt;{&#39;_country&#39;} =~ /\D/) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif (ref $self-&gt;{&#39;_country&#39;} or not $self-&gt;{&#39;_country&#39;} =~ /$COUNTRY_RE/) { }</td></tr>
-<tr><td class="h"><a id="L2707">2707</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (my $record = $self-&gt;_mmdb_record($ip))</td></tr>
-<tr><td class="h"><a id="L2708">2708</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">ref $record-&gt;{&#39;country&#39;} eq &#39;HASH&#39; ? :</td></tr>
-<tr><td class="h"><a id="L2709">2709</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (defined $cc and not ref $cc and $cc =~ /^([A-Za-z]{2})\z/a) { }</td></tr>
-<tr><td class="h"><a id="L2717">2717</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless (defined $self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2718">2718</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_ipcountry&#39;} == $GEO_UNKNOWN)</td></tr>
-<tr><td class="h"><a id="L2719">2719</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (eval {
+<tr><td class="h"><a id="L2821">2821</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (my $record = $self-&gt;_mmdb_record($ip))</td></tr>
+<tr><td class="h"><a id="L2822">2822</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">ref $record-&gt;{&#39;country&#39;} eq &#39;HASH&#39; ? :</td></tr>
+<tr><td class="h"><a id="L2823">2823</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (defined $cc and not ref $cc and $cc =~ /^([A-Za-z]{2})\z/a) { }</td></tr>
+<tr><td class="h"><a id="L2831">2831</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless (defined $self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L2832">2832</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_ipcountry&#39;} == $GEO_UNKNOWN)</td></tr>
+<tr><td class="h"><a id="L2833">2833</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;require IP::Country::Fast
 }
 }) { }</td></tr>
-<tr><td class="h"><a id="L2730">2730</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_ipcountry&#39;})</td></tr>
-<tr><td class="h"><a id="L2732">2732</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L2844">2844</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_ipcountry&#39;})</td></tr>
+<tr><td class="h"><a id="L2846">2846</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;}) { }</td></tr>
 <tr><td class="h"></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">elsif (is_ipv4($ip)) { }</td></tr>
-<tr><td class="h"><a id="L2741">2741</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2742">2742</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_UNKNOWN)</td></tr>
-<tr><td class="h"><a id="L2745">2745</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_PRESENT)</td></tr>
-<tr><td class="h"><a id="L2750">2750</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $self-&gt;{&#39;_country&#39;} and $ip ne $BROKEN_GEOIPFREE)</td></tr>
-<tr><td class="h"><a id="L2751">2751</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoipfree&#39;} == $GEO_UNKNOWN)</td></tr>
-<tr><td class="h"><a id="L2753">2753</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($@) { }</td></tr>
-<tr><td class="h"><a id="L2763">2763</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoipfree&#39;} == $GEO_PRESENT)</td></tr>
-<tr><td class="h"><a id="L2764">2764</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $country = ($self-&gt;{&#39;_geoipfree&#39;}-&gt;LookUp($ip))[0])</td></tr>
-<tr><td class="h"><a id="L2772">2772</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} and $self-&gt;{&#39;_country&#39;} eq &quot;eu&quot;)</td></tr>
-<tr><td class="h"><a id="L2777">2777</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_country&#39;}</td></tr>
-<tr><td class="h"><a id="L2780">2780</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2785">2785</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2790">2790</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2791">2791</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not $self-&gt;{&#39;_country&#39;} =~ /\D/) { }</td></tr>
-<tr><td class="h"><a id="L2798">2798</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} eq &#39;hk&#39;) { }</td></tr>
+<tr><td class="h"><a id="L2855">2855</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L2856">2856</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_UNKNOWN)</td></tr>
+<tr><td class="h"><a id="L2859">2859</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_PRESENT)</td></tr>
+<tr><td class="h"><a id="L2864">2864</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not defined $self-&gt;{&#39;_country&#39;} and $ip ne $BROKEN_GEOIPFREE)</td></tr>
+<tr><td class="h"><a id="L2865">2865</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoipfree&#39;} == $GEO_UNKNOWN)</td></tr>
+<tr><td class="h"><a id="L2867">2867</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($@) { }</td></tr>
+<tr><td class="h"><a id="L2877">2877</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoipfree&#39;} == $GEO_PRESENT)</td></tr>
+<tr><td class="h"><a id="L2878">2878</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $country = ($self-&gt;{&#39;_geoipfree&#39;}-&gt;LookUp($ip))[0])</td></tr>
+<tr><td class="h"><a id="L2886">2886</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} and $self-&gt;{&#39;_country&#39;} eq &quot;eu&quot;)</td></tr>
+<tr><td class="h"><a id="L2891">2891</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_country&#39;}</td></tr>
+<tr><td class="h"><a id="L2894">2894</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L2899">2899</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L2904">2904</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L2905">2905</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not $self-&gt;{&#39;_country&#39;} =~ /\D/) { }</td></tr>
+<tr><td class="h"><a id="L2912">2912</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} eq &#39;hk&#39;) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($self-&gt;{&#39;_country&#39;} eq &#39;eu&#39;) { }</td></tr>
-<tr><td class="h"><a id="L2804">2804</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} and not $self-&gt;{&#39;_country&#39;} =~ /\D/) { }</td></tr>
+<tr><td class="h"><a id="L2918">2918</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} and not $self-&gt;{&#39;_country&#39;} =~ /\D/) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($self-&gt;{&#39;_country&#39;} and $self-&gt;{&#39;_country&#39;} ne &#39;Unknown&#39; and not $self-&gt;{&#39;_country&#39;} =~ /^[a-z]{2}$/) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($self-&gt;{&#39;_country&#39;} and $self-&gt;{&#39;_cache&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L2841">2841</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless @providers</td></tr>
-<tr><td class="h"><a id="L2842">2842</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless eval {
+<tr><td class="h"><a id="L2955">2955</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless @providers</td></tr>
+<tr><td class="h"><a id="L2956">2956</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 require LWP::Simple::WithCache;
@@ -307,23 +309,23 @@ require JSON::Parse;
 1
 }
 }</td></tr>
-<tr><td class="h"><a id="L2858">2858</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
-<tr><td class="h"><a id="L2859">2859</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $data</td></tr>
-<tr><td class="h"><a id="L2863">2863</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
-<tr><td class="h"><a id="L2864">2864</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $cc</td></tr>
-<tr><td class="h"><a id="L2870">2870</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not ref $cc and $cc =~ /^([A-Za-z]{2})\z/a)</td></tr>
-<tr><td class="h"><a id="L2871">2871</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if uc $1 eq &quot;XX&quot;</td></tr>
-<tr><td class="h"><a id="L2875">2875</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not ref $cc and length $cc and not $cc =~ /\D/) { }</td></tr>
+<tr><td class="h"><a id="L2972">2972</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
+<tr><td class="h"><a id="L2973">2973</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $data</td></tr>
+<tr><td class="h"><a id="L2977">2977</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
+<tr><td class="h"><a id="L2978">2978</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $cc</td></tr>
+<tr><td class="h"><a id="L2984">2984</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not ref $cc and $cc =~ /^([A-Za-z]{2})\z/a)</td></tr>
+<tr><td class="h"><a id="L2985">2985</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if uc $1 eq &quot;XX&quot;</td></tr>
+<tr><td class="h"><a id="L2989">2989</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (not ref $cc and length $cc and not $cc =~ /\D/) { }</td></tr>
 <tr><td class="h"></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">elsif (ref $cc or length $cc) { }</td></tr>
-<tr><td class="h"><a id="L2906">2906</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($@ or not defined $whois or ref $whois ne &quot;HASH&quot;)</td></tr>
-<tr><td class="h"><a id="L2907">2907</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $whois-&gt;{&#39;Country&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L3020">3020</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($@ or not defined $whois or ref $whois ne &quot;HASH&quot;)</td></tr>
+<tr><td class="h"><a id="L3021">3021</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $whois-&gt;{&#39;Country&#39;}) { }</td></tr>
 <tr><td class="h"></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">elsif (defined $whois-&gt;{&#39;country&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L2912">2912</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2913">2913</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} eq &#39;EU&#39;) { }</td></tr>
+<tr><td class="h"><a id="L3026">3026</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L3027">3027</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;} eq &#39;EU&#39;) { }</td></tr>
 <tr><td class="h"></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">elsif ($self-&gt;{&#39;_country&#39;} eq &#39;US&#39; and defined $whois-&gt;{&#39;StateProv&#39;} and $whois-&gt;{&#39;StateProv&#39;} eq &#39;PR&#39;) { }</td></tr>
-<tr><td class="h"><a id="L2922">2922</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2927">2927</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $self-&gt;{&#39;_country&#39;}</td></tr>
-<tr><td class="h"><a id="L2940">2940</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (eval {
+<tr><td class="h"><a id="L3036">3036</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L3041">3041</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $self-&gt;{&#39;_country&#39;}</td></tr>
+<tr><td class="h"><a id="L3054">3054</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 my $iana = &#39;Net::Whois::IANA&#39;-&gt;new;
@@ -332,172 +334,189 @@ $country = $iana-&gt;country;
 1
 }
 }) { }</td></tr>
-<tr><td class="h"><a id="L2953">2953</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
-<tr><td class="h"><a id="L2955">2955</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $self-&gt;{&#39;_country&#39;}</td></tr>
-<tr><td class="h"><a id="L2968">2968</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $raw</td></tr>
-<tr><td class="h"><a id="L2974">2974</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($raw =~ /^([A-Za-z]{2})\s*(?:#.*)?$/)</td></tr>
-<tr><td class="h"><a id="L2989">2989</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip and $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a</td></tr>
-<tr><td class="h"><a id="L2992">2992</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if grep {$_ &gt; 255;} $1, $2, $3, $4</td></tr>
-<tr><td class="h"><a id="L3013">3013</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (eval {
+<tr><td class="h"><a id="L3067">3067</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;})</td></tr>
+<tr><td class="h"><a id="L3069">3069</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $self-&gt;{&#39;_country&#39;}</td></tr>
+<tr><td class="h"><a id="L3082">3082</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $raw</td></tr>
+<tr><td class="h"><a id="L3088">3088</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($raw =~ /^([A-Za-z]{2})\s*(?:#.*)?$/)</td></tr>
+<tr><td class="h"><a id="L3103">3103</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip and $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a</td></tr>
+<tr><td class="h"><a id="L3106">3106</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if grep {$_ &gt; 255;} $1, $2, $3, $4</td></tr>
+<tr><td class="h"><a id="L3127">3127</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;require Net::Subnet;
 &#39;Net::Subnet&#39;-&gt;import;
 1
 }
 }) { }</td></tr>
-<tr><td class="h"><a id="L3019">3019</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($in_baidu) { }</td></tr>
-<tr><td class="h"><a id="L3039">3039</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if -f $_</td></tr>
-<tr><td class="h"><a id="L3040">3040</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $dat)</td></tr>
-<tr><td class="h"><a id="L3045">3045</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless (eval {
+<tr><td class="h"><a id="L3133">3133</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($in_baidu) { }</td></tr>
+<tr><td class="h"><a id="L3153">3153</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if -f $_</td></tr>
+<tr><td class="h"><a id="L3154">3154</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $dat)</td></tr>
+<tr><td class="h"><a id="L3159">3159</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 require Geo::IP;
 1
 }
 })</td></tr>
-<tr><td class="h"><a id="L3055">3055</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($geoip)) { }</td></tr>
-<tr><td class="h"><a id="L3079">3079</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if -f $_</td></tr>
-<tr><td class="h"><a id="L3080">3080</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $file</td></tr>
-<tr><td class="h"><a id="L3085">3085</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless eval {
+<tr><td class="h"><a id="L3169">3169</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($geoip)) { }</td></tr>
+<tr><td class="h"><a id="L3193">3193</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if -f $_</td></tr>
+<tr><td class="h"><a id="L3194">3194</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $file</td></tr>
+<tr><td class="h"><a id="L3199">3199</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 require $pm;
 1
 }
 }</td></tr>
-<tr><td class="h"><a id="L3090">3090</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($reader))</td></tr>
-<tr><td class="h"><a id="L3097">3097</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($have_reader)</td></tr>
-<tr><td class="h"><a id="L3114">3114</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;{&#39;_have_mmdb&#39;} == $GEO_UNKNOWN</td></tr>
-<tr><td class="h"><a id="L3115">3115</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_have_mmdb&#39;} == $GEO_PRESENT</td></tr>
-<tr><td class="h"><a id="L3118">3118</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $record eq &#39;HASH&#39; ? :</td></tr>
-<tr><td class="h"><a id="L3206">3206</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined(my $raw_agent = $env-&gt;{&#39;HTTP_USER_AGENT&#39;}))</td></tr>
-<tr><td class="h"><a id="L3207">3207</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($raw_agent =~ /^([\x20-\x7e]{1,$UA_MAX})$/a) { }</td></tr>
-<tr><td class="h"><a id="L3215">3215</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $agent and $agent =~ /\((.+)\)/)</td></tr>
-<tr><td class="h"><a id="L3220">3220</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($candidate =~ /^[a-zA-Z]{2}-([a-zA-Z]{2})$/)</td></tr>
-<tr><td class="h"><a id="L3222">3222</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $c = $self-&gt;_code2country($1))</td></tr>
-<tr><td class="h"><a id="L3229">3229</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (eval {
+<tr><td class="h"><a id="L3204">3204</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (&amp;Scalar::Util::blessed($reader))</td></tr>
+<tr><td class="h"><a id="L3211">3211</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($have_reader)</td></tr>
+<tr><td class="h"><a id="L3228">3228</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;{&#39;_have_mmdb&#39;} == $GEO_UNKNOWN</td></tr>
+<tr><td class="h"><a id="L3229">3229</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $self-&gt;{&#39;_have_mmdb&#39;} == $GEO_PRESENT</td></tr>
+<tr><td class="h"><a id="L3232">3232</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">ref $record eq &#39;HASH&#39; ? :</td></tr>
+<tr><td class="h"><a id="L3320">3320</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined(my $raw_agent = $env-&gt;{&#39;HTTP_USER_AGENT&#39;}))</td></tr>
+<tr><td class="h"><a id="L3321">3321</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($raw_agent =~ /^([\x20-\x7e]{1,$UA_MAX})$/a) { }</td></tr>
+<tr><td class="h"><a id="L3329">3329</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $agent and $agent =~ /\((.+)\)/)</td></tr>
+<tr><td class="h"><a id="L3334">3334</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($candidate =~ /^[a-zA-Z]{2}-([a-zA-Z]{2})$/)</td></tr>
+<tr><td class="h"><a id="L3336">3336</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $c = $self-&gt;_code2country($1))</td></tr>
+<tr><td class="h"><a id="L3343">3343</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;require HTTP::BrowserDetect
 }
 })</td></tr>
-<tr><td class="h"><a id="L3234">3234</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($browser)</td></tr>
-<tr><td class="h"><a id="L3236">3236</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($bc =~ /^([A-Za-z]{2})$/a)</td></tr>
-<tr><td class="h"><a id="L3237">3237</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $c = $self-&gt;_code2country($1))</td></tr>
-<tr><td class="h"><a id="L3247">3247</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($country)</td></tr>
-<tr><td class="h"><a id="L3254">3254</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($@)</td></tr>
-<tr><td class="h"><a id="L3255">3255</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($c)</td></tr>
-<tr><td class="h"><a id="L3263">3263</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;})</td></tr>
-<tr><td class="h"><a id="L3264">3264</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;} =~ /^([A-Z]{2})\z/a)</td></tr>
-<tr><td class="h"><a id="L3265">3265</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $c = $self-&gt;_code2country(lc $1))</td></tr>
-<tr><td class="h"><a id="L3358">3358</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_timezone&#39;})</td></tr>
-<tr><td class="h"><a id="L3365">3365</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $raw_ip) { }</td></tr>
-<tr><td class="h"><a id="L3369">3369</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $ip)</td></tr>
-<tr><td class="h"><a id="L3376">3376</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (my $record = $self-&gt;_mmdb_record($ip))</td></tr>
-<tr><td class="h"><a id="L3377">3377</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (ref $record-&gt;{&#39;location&#39;} eq &quot;HASH&quot;)</td></tr>
-<tr><td class="h"><a id="L3382">3382</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($self-&gt;{&#39;_timezone&#39;})</td></tr>
-<tr><td class="h"><a id="L3383">3383</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_UNKNOWN)</td></tr>
-<tr><td class="h"><a id="L3386">3386</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_PRESENT)</td></tr>
-<tr><td class="h"><a id="L3391">3391</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_timezone&#39;})</td></tr>
-<tr><td class="h"><a id="L3396">3396</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined(my $tz = $self-&gt;_read_zone_file)) { }</td></tr>
-<tr><td class="h"><a id="L3407">3407</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
-<tr><td class="h"><a id="L3415">3415</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_timezone&#39;} and ref $self-&gt;{&#39;_timezone&#39;} || !($self-&gt;{&#39;_timezone&#39;} =~ /$ZONE_RE/))</td></tr>
-<tr><td class="h"><a id="L3421">3421</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $self-&gt;{&#39;_timezone&#39;})</td></tr>
-<tr><td class="h"><a id="L3438">3438</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless @providers</td></tr>
-<tr><td class="h"><a id="L3441">3441</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($cache and my $zone = $self-&gt;_cache_get_valid($CACHE_NS . &quot;timezone:$ip&quot;, $ZONE_RE))</td></tr>
-<tr><td class="h"><a id="L3446">3446</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (eval {
+<tr><td class="h"><a id="L3348">3348</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($browser)</td></tr>
+<tr><td class="h"><a id="L3350">3350</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($bc =~ /^([A-Za-z]{2})$/a)</td></tr>
+<tr><td class="h"><a id="L3351">3351</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (my $c = $self-&gt;_code2country($1))</td></tr>
+<tr><td class="h"><a id="L3361">3361</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($country)</td></tr>
+<tr><td class="h"><a id="L3368">3368</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($@)</td></tr>
+<tr><td class="h"><a id="L3369">3369</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($c)</td></tr>
+<tr><td class="h"><a id="L3377">3377</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;})</td></tr>
+<tr><td class="h"><a id="L3378">3378</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($env-&gt;{&#39;GEOIP_COUNTRY_CODE&#39;} =~ /^([A-Z]{2})\z/a)</td></tr>
+<tr><td class="h"><a id="L3379">3379</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $c = $self-&gt;_code2country(lc $1))</td></tr>
+<tr><td class="h"><a id="L3472">3472</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_timezone&#39;})</td></tr>
+<tr><td class="h"><a id="L3479">3479</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $raw_ip) { }</td></tr>
+<tr><td class="h"><a id="L3483">3483</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $ip)</td></tr>
+<tr><td class="h"><a id="L3490">3490</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (my $record = $self-&gt;_mmdb_record($ip))</td></tr>
+<tr><td class="h"><a id="L3491">3491</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if (ref $record-&gt;{&#39;location&#39;} eq &quot;HASH&quot;)</td></tr>
+<tr><td class="h"><a id="L3496">3496</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">unless ($self-&gt;{&#39;_timezone&#39;})</td></tr>
+<tr><td class="h"><a id="L3497">3497</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_UNKNOWN)</td></tr>
+<tr><td class="h"><a id="L3500">3500</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_have_geoip&#39;} == $GEO_PRESENT)</td></tr>
+<tr><td class="h"><a id="L3505">3505</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_timezone&#39;})</td></tr>
+<tr><td class="h"><a id="L3510">3510</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined(my $tz = $self-&gt;_read_zone_file)) { }</td></tr>
+<tr><td class="h"><a id="L3521">3521</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
+<tr><td class="h"><a id="L3529">3529</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_timezone&#39;} and ref $self-&gt;{&#39;_timezone&#39;} || !($self-&gt;{&#39;_timezone&#39;} =~ /$ZONE_RE/))</td></tr>
+<tr><td class="h"><a id="L3535">3535</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $self-&gt;{&#39;_timezone&#39;})</td></tr>
+<tr><td class="h"><a id="L3552">3552</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless @providers</td></tr>
+<tr><td class="h"><a id="L3555">3555</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($cache and my $zone = $self-&gt;_cache_get_valid($CACHE_NS . &quot;timezone:$ip&quot;, $ZONE_RE))</td></tr>
+<tr><td class="h"><a id="L3560">3560</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 require LWP::UserAgent::Throttled;
 1
 }
 })</td></tr>
-<tr><td class="h"><a id="L3454">3454</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($name eq &quot;ip-api.com&quot; and $key)</td></tr>
-<tr><td class="h"><a id="L3457">3457</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (eval {
+<tr><td class="h"><a id="L3568">3568</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($name eq &quot;ip-api.com&quot; and $key)</td></tr>
+<tr><td class="h"><a id="L3571">3571</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (eval {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;do {
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;local $SIG{&#39;__DIE__&#39;};
 require JSON::Parse;
 1
 }
 })</td></tr>
-<tr><td class="h"><a id="L3464">3464</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $wait = $self-&gt;_backoff_remaining($host))</td></tr>
-<tr><td class="h"><a id="L3474">3474</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $throttle</td></tr>
-<tr><td class="h"><a id="L3479">3479</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($response)</td></tr>
-<tr><td class="h"><a id="L3481">3481</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $key</td></tr>
-<tr><td class="h"><a id="L3490">3490</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($too_many or defined $remaining and $remaining eq 0)</td></tr>
-<tr><td class="h"><a id="L3492">3492</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $too_many</td></tr>
-<tr><td class="h"><a id="L3494">3494</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($response-&gt;is_success)</td></tr>
-<tr><td class="h"><a id="L3495">3495</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $response-&gt;code == $HTTP_NOT_FOUND</td></tr>
-<tr><td class="h"><a id="L3506">3506</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
-<tr><td class="h"><a id="L3507">3507</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $zone</td></tr>
-<tr><td class="h"><a id="L3510">3510</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $zone or not $zone =~ /$ZONE_RE/)</td></tr>
-<tr><td class="h"><a id="L3515">3515</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $cache</td></tr>
-<tr><td class="h"><a id="L3532">3532</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;} and my $cached = $self-&gt;_cache_get_valid($CACHE_NS . &quot;backoff:$host&quot;, $SECONDS_RE))</td></tr>
-<tr><td class="h"><a id="L3533">3533</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $cached &gt; $until</td></tr>
-<tr><td class="h"><a id="L3536">3536</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$wait &gt; 0 &amp;&amp; $wait &lt;= $BACKOFF_MAX ? :</td></tr>
-<tr><td class="h"><a id="L3548">3548</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">defined $seconds &amp;&amp; $seconds =~ /$SECONDS_RE/ ? :</td></tr>
-<tr><td class="h"><a id="L3549">3549</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $seconds &gt; $BACKOFF_MAX</td></tr>
-<tr><td class="h"><a id="L3553">3553</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;{&#39;_cache&#39;}</td></tr>
-<tr><td class="h"><a id="L3572">3572</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless -f $ZONE_FILE and -r _</td></tr>
-<tr><td class="h"><a id="L3573">3573</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless open my $fin, &quot;&lt;&quot;, $ZONE_FILE</td></tr>
-<tr><td class="h"><a id="L3576">3576</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $got</td></tr>
-<tr><td class="h"><a id="L3580">3580</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $zone and $zone =~ /$ZONE_RE/)</td></tr>
-<tr><td class="h"><a id="L3622">3622</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$RTL_LANGS{$self-&gt;language_code_alpha2 // &#39;&#39;} ? :</td></tr>
-<tr><td class="h"><a id="L3656">3656</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$self-&gt;is_rtl ? :</td></tr>
-<tr><td class="h"><a id="L3855">3855</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $n</td></tr>
-<tr><td class="h"><a id="L3857">3857</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">int $_[0] == 1 ? :</td></tr>
-<tr><td class="h"><a id="L3931">3931</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $dir</td></tr>
-<tr><td class="h"><a id="L3936">3936</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $dir or not length $dir or $dir =~ /\.\./ or $dir =~ /\x00/)</td></tr>
-<tr><td class="h"><a id="L3946">3946</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($ext =~ /^[A-Za-z0-9\-]+\z/)</td></tr>
-<tr><td class="h"><a id="L3954">3954</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $lang and $lang =~ /$LANG_CODE_RE/</td></tr>
-<tr><td class="h"><a id="L3956">3956</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined(my $sub = $self-&gt;sublanguage_code_alpha2))</td></tr>
-<tr><td class="h"><a id="L3957">3957</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if $sub =~ /$LANG_CODE_RE/</td></tr>
-<tr><td class="h"><a id="L3966">3966</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if -f $path and -r _</td></tr>
-<tr><td class="h"><a id="L3980">3980</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $value</td></tr>
-<tr><td class="h"><a id="L3981">3981</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ref $value</td></tr>
-<tr><td class="h"><a id="L3996">3996</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
-<tr><td class="h"><a id="L3997">3997</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_country&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L4003">4003</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_cache&#39;})</td></tr>
-<tr><td class="h"><a id="L4007">4007</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $from_cache = $self-&gt;_cache_get_valid($CACHE_NS . &quot;code2language:$code&quot;, $NAME_RE))</td></tr>
-<tr><td class="h"><a id="L4016">4016</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $name)</td></tr>
-<tr><td class="h"><a id="L4032">4032</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
-<tr><td class="h"><a id="L4033">4033</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L4040">4040</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($_locale_object_db_ok // 1)</td></tr>
-<tr><td class="h"><a id="L4045">4045</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($@) { }</td></tr>
-<tr><td class="h"><a id="L4046">4046</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if $@ =~ /database was not in/</td></tr>
-<tr><td class="h"><a id="L4067">4067</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $code</td></tr>
-<tr><td class="h"><a id="L4069">4069</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if exists $COUNTRY_SHORT_NAMES{$lc}</td></tr>
-<tr><td class="h"><a id="L4088">4088</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
-<tr><td class="h"><a id="L4091">4091</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_cache&#39;})</td></tr>
-<tr><td class="h"><a id="L4093">4093</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $country</td></tr>
-<tr><td class="h"><a id="L4097">4097</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $from_cache = $self-&gt;_cache_get_valid($CACHE_NS . &quot;code2countryname:$code&quot;, $NAME_RE))</td></tr>
-<tr><td class="h"><a id="L4103">4103</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $country = $self-&gt;_code2country($code)) { }</td></tr>
-<tr><td class="h"><a id="L4111">4111</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $name)</td></tr>
-<tr><td class="h"><a id="L4132">4132</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $self and scalar @messages</td></tr>
-<tr><td class="h"><a id="L4135">4135</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless length $text</td></tr>
-<tr><td class="h"><a id="L4138">4138</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $logger = $self-&gt;{&#39;logger&#39;})</td></tr>
-<tr><td class="h"><a id="L4161">4161</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">ref $params ? :</td></tr>
-<tr><td class="h"><a id="L4163">4163</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;logger&#39;}) { }</td></tr>
-<tr><td class="h"><a id="L4187">4187</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $_[0] =~ /$skip/</td></tr>
-<tr><td class="h"><a id="L4188">4188</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (ref $prev eq &#39;CODE&#39;) { }</td></tr>
-<tr><td class="h"><a id="L4204">4204</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip and $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a</td></tr>
-<tr><td class="h"><a id="L4207">4207</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $_ &gt; 255</td></tr>
-<tr><td class="h"><a id="L4216">4216</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip and $ip =~ /:/</td></tr>
-<tr><td class="h"><a id="L4219">4219</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($ip =~ /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})\z/as)</td></tr>
-<tr><td class="h"><a id="L4221">4221</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless _is_ipv4($v4)</td></tr>
-<tr><td class="h"><a id="L4224">4224</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $ip =~ /^[0-9A-Fa-f:]+\z/</td></tr>
-<tr><td class="h"><a id="L4228">4228</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if scalar @halves &gt; 2</td></tr>
-<tr><td class="h"><a id="L4232">4232</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $group =~ /$IPV6_GROUP_RE/</td></tr>
-<tr><td class="h"><a id="L4236">4236</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">scalar @halves == 2 ? :</td></tr>
-<tr><td class="h"><a id="L4241">4241</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip</td></tr>
-<tr><td class="h"><a id="L4242">4242</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($ip =~ /^(\d+)\.(\d+)/)</td></tr>
-<tr><td class="h"><a id="L4244">4244</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 10</td></tr>
-<tr><td class="h"><a id="L4245">4245</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 172 and $b &gt;= 16 and $b &lt;= 31</td></tr>
-<tr><td class="h"><a id="L4246">4246</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 192 and $b == 168</td></tr>
-<tr><td class="h"><a id="L4247">4247</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 169 and $b == 254</td></tr>
-<tr><td class="h"><a id="L4250">4250</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $ip =~ /^fe[89ab][0-9a-f]:/i</td></tr>
-<tr><td class="h"><a id="L4251">4251</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $ip =~ /^f[cd]/i</td></tr>
-<tr><td class="h"><a id="L4257">4257</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip</td></tr>
-<tr><td class="h"><a id="L4258">4258</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $ip eq &quot;::1&quot;</td></tr>
+<tr><td class="h"><a id="L3578">3578</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $wait = $self-&gt;_backoff_remaining($host))</td></tr>
+<tr><td class="h"><a id="L3588">3588</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $throttle</td></tr>
+<tr><td class="h"><a id="L3593">3593</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($response)</td></tr>
+<tr><td class="h"><a id="L3595">3595</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $key</td></tr>
+<tr><td class="h"><a id="L3604">3604</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($too_many or defined $remaining and $remaining eq 0)</td></tr>
+<tr><td class="h"><a id="L3606">3606</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $too_many</td></tr>
+<tr><td class="h"><a id="L3608">3608</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($response-&gt;is_success)</td></tr>
+<tr><td class="h"><a id="L3609">3609</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $response-&gt;code == $HTTP_NOT_FOUND</td></tr>
+<tr><td class="h"><a id="L3620">3620</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $@</td></tr>
+<tr><td class="h"><a id="L3621">3621</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $zone</td></tr>
+<tr><td class="h"><a id="L3624">3624</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $zone or not $zone =~ /$ZONE_RE/)</td></tr>
+<tr><td class="h"><a id="L3629">3629</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $cache</td></tr>
+<tr><td class="h"><a id="L3646">3646</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_cache&#39;} and my $cached = $self-&gt;_cache_get_valid($CACHE_NS . &quot;backoff:$host&quot;, $SECONDS_RE))</td></tr>
+<tr><td class="h"><a id="L3647">3647</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $cached &gt; $until</td></tr>
+<tr><td class="h"><a id="L3650">3650</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$wait &gt; 0 &amp;&amp; $wait &lt;= $BACKOFF_MAX ? :</td></tr>
+<tr><td class="h"><a id="L3662">3662</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">defined $seconds &amp;&amp; $seconds =~ /$SECONDS_RE/ ? :</td></tr>
+<tr><td class="h"><a id="L3663">3663</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $seconds &gt; $BACKOFF_MAX</td></tr>
+<tr><td class="h"><a id="L3667">3667</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $self-&gt;{&#39;_cache&#39;}</td></tr>
+<tr><td class="h"><a id="L3686">3686</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless -f $ZONE_FILE and -r _</td></tr>
+<tr><td class="h"><a id="L3687">3687</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">unless open my $fin, &quot;&lt;&quot;, $ZONE_FILE</td></tr>
+<tr><td class="h"><a id="L3690">3690</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $got</td></tr>
+<tr><td class="h"><a id="L3694">3694</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless (defined $zone and $zone =~ /$ZONE_RE/)</td></tr>
+<tr><td class="h"><a id="L3766">3766</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $tag</td></tr>
+<tr><td class="h"><a id="L3769">3769</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
+<tr><td class="h"><a id="L3774">3774</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_what_language_from_locale&#39;})</td></tr>
+<tr><td class="h"><a id="L3775">3775</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $script = $self-&gt;_locale_script($code))</td></tr>
+<tr><td class="h"><a id="L3779">3779</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if defined $preferred</td></tr>
+<tr><td class="h"><a id="L3782">3782</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">$region =~ /^[A-Za-z]{2}\z/ ? :</td></tr>
+<tr><td class="h"><a id="L3827">3827</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$RTL_SCRIPTS{$self-&gt;script($tag) // &#39;&#39;} ? :</td></tr>
+<tr><td class="h"><a id="L3864">3864</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$self-&gt;is_rtl($tag) ? :</td></tr>
+<tr><td class="h"><a id="L3876">3876</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ref $tag or not $tag =~ /$RANGE_RE/</td></tr>
+<tr><td class="h"><a id="L3878">3878</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $language =~ /^[a-z]{2,3}\z/</td></tr>
+<tr><td class="h"><a id="L3882">3882</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if length $subtag == 1</td></tr>
+<tr><td class="h"><a id="L3883">3883</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $subtag =~ /^[a-z]{4}\z/</td></tr>
+<tr><td class="h"><a id="L3884">3884</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if $subtag =~ /^[a-z]{2}\z/</td></tr>
+<tr><td class="h"><a id="L3900">3900</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $_</td></tr>
+<tr><td class="h"><a id="L3902">3902</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $locale and $locale =~ /^\Q$code\E(?![A-Za-z])[A-Za-z0-9_.\-]*\@([a-z]+)\z/i</td></tr>
+<tr><td class="h"><a id="L4102">4102</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $n</td></tr>
+<tr><td class="h"><a id="L4104">4104</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">int $_[0] == 1 ? :</td></tr>
+<tr><td class="h"><a id="L4178">4178</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $dir</td></tr>
+<tr><td class="h"><a id="L4183">4183</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (ref $dir or not length $dir or $dir =~ /\.\./ or $dir =~ /\x00/)</td></tr>
+<tr><td class="h"><a id="L4193">4193</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($ext =~ /^[A-Za-z0-9\-]+\z/)</td></tr>
+<tr><td class="h"><a id="L4201">4201</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $lang and $lang =~ /$LANG_CODE_RE/</td></tr>
+<tr><td class="h"><a id="L4203">4203</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined(my $sub = $self-&gt;sublanguage_code))</td></tr>
+<tr><td class="h"><a id="L4204">4204</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if $sub =~ /$REGION_CODE_RE/</td></tr>
+<tr><td class="h"><a id="L4213">4213</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if -f $path and -r _</td></tr>
+<tr><td class="h"><a id="L4227">4227</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $value</td></tr>
+<tr><td class="h"><a id="L4228">4228</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ref $value</td></tr>
+<tr><td class="h"><a id="L4243">4243</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
+<tr><td class="h"><a id="L4244">4244</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;_country&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L4250">4250</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_cache&#39;})</td></tr>
+<tr><td class="h"><a id="L4254">4254</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $from_cache = $self-&gt;_cache_get_valid($CACHE_NS . &quot;code2language:$code&quot;, $NAME_RE))</td></tr>
+<tr><td class="h"><a id="L4263">4263</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $name)</td></tr>
+<tr><td class="h"><a id="L4277">4277</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $code</td></tr>
+<tr><td class="h"><a id="L4278">4278</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $code =~ /^[0-9]{3}\z/a</td></tr>
+<tr><td class="h"><a id="L4279">4279</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if length $code != 3</td></tr>
+<tr><td class="h"><a id="L4284">4284</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">$alpha2 ? :</td></tr>
+<tr><td class="h"><a id="L4297">4297</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
+<tr><td class="h"><a id="L4298">4298</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($self-&gt;{&#39;_country&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L4305">4305</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if ($_locale_object_db_ok // 1)</td></tr>
+<tr><td class="h"><a id="L4310">4310</a></td><td class="c0">50</td><td class="c0">T</td><td class="c3">F</td><td class="s">if ($@) { }</td></tr>
+<tr><td class="h"><a id="L4311">4311</a></td><td class="c0">0</td><td class="c0">T</td><td class="c0">F</td><td class="s">if $@ =~ /database was not in/</td></tr>
+<tr><td class="h"><a id="L4332">4332</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $code</td></tr>
+<tr><td class="h"><a id="L4334">4334</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if exists $COUNTRY_SHORT_NAMES{$lc}</td></tr>
+<tr><td class="h"><a id="L4353">4353</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $code</td></tr>
+<tr><td class="h"><a id="L4356">4356</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ($self-&gt;{&#39;_cache&#39;})</td></tr>
+<tr><td class="h"><a id="L4358">4358</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if defined $country</td></tr>
+<tr><td class="h"><a id="L4362">4362</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $from_cache = $self-&gt;_cache_get_valid($CACHE_NS . &quot;code2countryname:$code&quot;, $NAME_RE))</td></tr>
+<tr><td class="h"><a id="L4368">4368</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $country = $self-&gt;_code2country($code)) { }</td></tr>
+<tr><td class="h"><a id="L4376">4376</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $name)</td></tr>
+<tr><td class="h"><a id="L4397">4397</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless ref $self and scalar @messages</td></tr>
+<tr><td class="h"><a id="L4400">4400</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless length $text</td></tr>
+<tr><td class="h"><a id="L4403">4403</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (my $logger = $self-&gt;{&#39;logger&#39;})</td></tr>
+<tr><td class="h"><a id="L4426">4426</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">ref $params ? :</td></tr>
+<tr><td class="h"><a id="L4428">4428</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if (defined $self-&gt;{&#39;logger&#39;}) { }</td></tr>
+<tr><td class="h"><a id="L4452">4452</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $_[0] =~ /$skip/</td></tr>
+<tr><td class="h"><a id="L4453">4453</a></td><td class="c0">50</td><td class="c3">T</td><td class="c0">F</td><td class="s">if (ref $prev eq &#39;CODE&#39;) { }</td></tr>
+<tr><td class="h"><a id="L4469">4469</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip and $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a</td></tr>
+<tr><td class="h"><a id="L4472">4472</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $_ &gt; 255</td></tr>
+<tr><td class="h"><a id="L4481">4481</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip and $ip =~ /:/</td></tr>
+<tr><td class="h"><a id="L4484">4484</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($ip =~ /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})\z/as)</td></tr>
+<tr><td class="h"><a id="L4486">4486</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless _is_ipv4($v4)</td></tr>
+<tr><td class="h"><a id="L4489">4489</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $ip =~ /^[0-9A-Fa-f:]+\z/</td></tr>
+<tr><td class="h"><a id="L4493">4493</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if scalar @halves &gt; 2</td></tr>
+<tr><td class="h"><a id="L4497">4497</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless $group =~ /$IPV6_GROUP_RE/</td></tr>
+<tr><td class="h"><a id="L4501">4501</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">scalar @halves == 2 ? :</td></tr>
+<tr><td class="h"><a id="L4506">4506</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip</td></tr>
+<tr><td class="h"><a id="L4507">4507</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if ($ip =~ /^(\d+)\.(\d+)/)</td></tr>
+<tr><td class="h"><a id="L4509">4509</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 10</td></tr>
+<tr><td class="h"><a id="L4510">4510</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 172 and $b &gt;= 16 and $b &lt;= 31</td></tr>
+<tr><td class="h"><a id="L4511">4511</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 192 and $b == 168</td></tr>
+<tr><td class="h"><a id="L4512">4512</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $a == 169 and $b == 254</td></tr>
+<tr><td class="h"><a id="L4515">4515</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $ip =~ /^fe[89ab][0-9a-f]:/i</td></tr>
+<tr><td class="h"><a id="L4516">4516</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $ip =~ /^f[cd]/i</td></tr>
+<tr><td class="h"><a id="L4522">4522</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">unless defined $ip</td></tr>
+<tr><td class="h"><a id="L4523">4523</a></td><td class="c3">100</td><td class="c3">T</td><td class="c3">F</td><td class="s">if $ip eq &quot;::1&quot;</td></tr>
 </table>
 </body>
 </html>
