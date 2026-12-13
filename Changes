@@ -42,6 +42,12 @@ Revision history for CGI-Lingua
 	- A REMOTE_ADDR that is not an IP address is escaped in the warning from
 	  country() and time_zone(), so a newline in it cannot forge a log line
 	[ Bug Fixes ]
+	- A copy made with $obj->new(logger => ...) treats the logger as new()
+	  does; an array reference, say, no longer dies when first used
+	- A cache entry holding only some of the language answers could leave
+	  language() returning undef
+	- Without Locale::Object's modules or DBD::SQLite, do not try again, and
+	  warn again, on every request
 	- An HTTP_USER_AGENT ending in a newline is ignored with a warning
 	- plural_category(0) is 'one' in Portuguese, not 'other', except in
 	  European Portuguese (pt-PT)

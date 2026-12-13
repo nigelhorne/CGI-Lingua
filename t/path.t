@@ -278,14 +278,30 @@ subtest 'new() on an object: a copy, with each optional argument' => sub {
 	is(scalar(() = $warned =~ /^Ignoring/mg), 4, 'P9: no logger');
 };
 
-subtest 'BUG: a copy does not treat its logger as new() does' => sub {
+subtest 'new() on an object: its logger is treated as new() treats one' => sub {
 	local %ENV = (GEOIP_COUNTRY_CODE => 'bad');
-	my ($original) = obj();
+	my ($original) = obj(geo_providers => []);
 
-	# TODO: a copy skips Object::Configure, so an array reference logger (a
-	# documented form) is stored as it is and the first message dies
-	local $TODO = 'BUG: $obj->new(logger => []) dies on first use';
-	lives_ok { $original->new(logger => [])->country() } 'an array reference logger';
+	# P1: a raw form is built into a logger, and hears what follows
+	my (@log, %args);
+	%args = (logger => \@log, timeout => 'x');
+	my $copy = $original->new(\%args);
+	isa_ok($copy->{logger}, 'Log::Abstraction', 'P1');
+	ok((grep { $_->{message} =~ /Ignoring timeout/ } @log), 'P1: told of the other arguments');
+	lives_ok { $copy->country() } 'P1: can be used';
+	is(ref($args{logger}), 'ARRAY', "P1: the caller's hash is left alone");
+
+	# P2: a good object is kept as it is
+	my $spy = Path::Logger->new();
+	is($original->new(logger => $spy)->{logger}, $spy, 'P2');
+	# P3: an object that cannot log is refused
+	throws_ok { $original->new(logger => bless({}, 'Path::Nothing')) } qr/^Logger must be a blessed object/, 'P3';
+};
+
+subtest '_check_logger()' => sub {
+	lives_ok { CGI::Lingua::_check_logger($_) } 'not an object' for (undef, [], 'file');
+	lives_ok { CGI::Lingua::_check_logger(Path::Logger->new()) } 'all three methods';
+	throws_ok { CGI::Lingua::_check_logger(bless({}, 'Path::Nothing')) } qr/^Logger must be/, 'none';
 };
 
 subtest 'from_env()' => sub {
@@ -440,22 +456,24 @@ subtest 'new(): restoring from the cache' => sub {
 	delete $l->{_cache};
 };
 
-subtest 'BUG: a partial cache entry reaches an impossible path' => sub {
-	# Only a foreign write can make this entry: DESTROY saves the language
-	# fields together
+subtest '_find_language(): a cache entry holding only some of the fields' => sub {
+	# Only a foreign write can make these: DESTROY saves the language fields
+	# together
 	local %ENV = (REMOTE_ADDR => $CFG{ip}, HTTP_ACCEPT_LANGUAGE => 'en-gb');
-	my $cache = Path::Cache->new();
-	no warnings 'redefine';
-	local *Path::Cache::get = sub { return '{"_sublanguage":"Kept"}' };
-	my $l = CGI::Lingua->new(supported => ['en-gb'], cache => $cache, dont_use_ip => 1);
-	my $language;
-	warnings_from { $language = $l->language() };
-	delete $l->{_cache};
+	for my $entry ('{"_sublanguage":"Kept"}', '{"_slanguage":"Kept","_sublanguage":"Kept"}') {
+		my $cache = Path::Cache->new();
+		no warnings 'redefine';
+		local *Path::Cache::get = sub { return ($_[1] =~ /^\Q$CFG{ip}\E/) ? $entry : undef };
+		my $l = CGI::Lingua->new(supported => ['en-gb'], cache => $cache, dont_use_ip => 1);
+		my $requested;
+		my $warnings = warnings_from { $requested = $l->requested_language() };
+		delete $l->{_cache};
 
-	# TODO: _get_closest() is skipped when _sublanguage is already set, so no
-	# language is ever chosen
-	local $TODO = 'BUG: language() is undef';
-	ok(defined($language), 'language() is a string');
+		is($l->language(), 'English', "$entry: language()");
+		like($requested, qr/^English \(/, "$entry: requested_language()");
+		unlike($l->sublanguage(), qr/Kept/, "$entry: nothing left over");
+		is($warnings, '', "$entry: quietly");
+	}
 };
 
 subtest 'DESTROY: every exit' => sub {
@@ -695,11 +713,6 @@ subtest '_resolve_sublanguage_match(): where the region name comes from' => sub 
 	($rc, $l) = $run->('es-419', cache => Path::Cache->new());
 	is($l->{_sublanguage}, 'Latin America and the Caribbean', 'an area is never cached');
 
-	($l) = obj(supported => ['en-gb']);
-	$l->{_sublanguage} = 'Kept';
-	my $warnings = warnings_from { $l->_resolve_sublanguage_match('en-gb', 'en', 'gb', 'en-gb') };
-	is($l->{_sublanguage}, 'Kept', 'P7: already known (only a partial cache entry can do this)');
-	like($warnings, qr/uninitialized/, 'P7: and then no language is chosen (see the BUG subtest)');
 
 	# P8 to P10: the database fails, or is not there
 	my $out = child(<<'CHILD');

@@ -17,6 +17,13 @@ use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
 BEGIN { use_ok('CGI::Lingua') }
 
 # Pre-require every lazily-loaded module so mocks installed before their
@@ -495,7 +502,10 @@ subtest '_find_language_from_ip: IP resolves country and sets language (822,823,
 		delete local $ENV{HTTP_ACCEPT_LANGUAGE};
 		my $l = _obj([$LANG_EN]);
 		_inject_ipcountry($l, 'GB');
-		is($l->language(), 'English', 'IP→GB→English detected (many COND_INV kills)');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			is($l->language(), 'English', 'IP→GB→English detected (many COND_INV kills)');
+		}
 		is($l->country(), 'gb', 'country() = gb');
 	}
 };
@@ -941,8 +951,11 @@ subtest 'locale: IP-based country path (COND_INV_1385_3, COND_INV_1386_4)' => su
 		my $l = _obj([$LANG_EN]);
 		_inject_ipcountry($l, 'US');
 		my $loc = $l->locale();
-		ok(defined($loc), 'locale resolved from IP country (COND_INV_1385)');
-		ok(blessed($loc), 'locale is blessed object (COND_INV_1386)');
+		SKIP: {
+			skip 'Locale::Object database absent', 2 unless $HAS_DB;
+			ok(defined($loc), 'locale resolved from IP country (COND_INV_1385)');
+			ok(blessed($loc), 'locale is blessed object (COND_INV_1386)');
+		}
 	}
 };
 

@@ -264,6 +264,10 @@ Readonly my @COUNTRY_FIELDS => qw(_country);
 # filesystem or it doesn't -- there is no per-request variability.
 my $_locale_object_db_ok;
 
+# An error that will not go away: the database file, or a module needed to read
+# it (Locale::Object, DBD::SQLite), is not installed
+Readonly my $NO_DATABASE_RE => qr/database was not in|Can't locate /;
+
 # Package-level sentinel for Data::Validate::IP / NetAddr::IP availability.
 # NetAddr::IP::UtilPP fails to build on Windows (mask4to6 bad-argument error),
 # which cascades to Data::Validate::IP.  undef = not yet probed; 0 = broken;
@@ -692,8 +696,8 @@ When true, L<I18N::AcceptLanguage> prints debug information.
 
 If you call C<new()> on an existing object, you get a copy of that object.
 The arguments you give replace the values in the copy.
-A C<supported> list given to a copy is checked exactly as one given to a new
-object, with the same messages:
+A C<supported> list or a C<logger> given to a copy is treated exactly as one
+given to a new object, with the same messages. For the list:
 
     Premise 1:  the object relies on C<supported> being a list of language tags.
     Premise 2:  a copy is an object.
@@ -822,7 +826,7 @@ It warns, and carries on, with:
 
     1. Read the arguments with Params::Get
     2. If called on an object, return a copy with the new arguments on top,
-       checking any supported list as in step 5
+       checking any logger as in step 3 and any supported list as in step 5
     3. If logger is an object, check that it has warn, info and error
     4. Merge in config_file and environment settings with Object::Configure
     5. Check supported (required; string of 2-5 characters, or an arrayref)
@@ -860,6 +864,17 @@ sub new
 		$class = __PACKAGE__;
 	} elsif(ref($class)) {
 		# Clone: overlay new params onto existing object state
+		# A copy's logger is checked, and built from its raw forms, as a
+		# new object's is; first, so that it hears of the other arguments
+		if(defined(my $logger = $params->{'logger'})) {
+			_check_logger($logger);
+			if(!Scalar::Util::blessed($logger)) {
+				local ($@, $!);
+				my $built = Object::Configure::configure(ref($class), { logger => $logger });
+				$params = { %{$params}, logger => $built->{'logger'} };	# the hash may be the caller's
+			}
+		}
+
 		# A copy's list obeys the same invariant as a new object's
 		if(defined($params->{'supported'})) {
 			$params->{_supported} = _check_supported($params->{'supported'}, $params->{'logger'} || $class->{'logger'});
@@ -880,15 +895,7 @@ sub new
 	# Validate blessed logger objects before Object::Configure runs.
 	# Non-blessed values (arrayrefs, hashrefs) are valid config forms that
 	# Object::Configure knows how to convert into a Log::Abstraction instance.
-	if(Scalar::Util::blessed($params->{'logger'})) {
-		unless(
-			$params->{'logger'}->can('warn')
-			&& $params->{'logger'}->can('info')
-			&& $params->{'logger'}->can('error')
-		) {
-			Carp::croak('Logger must be a blessed object with warn/info/error methods');
-		}
-	}
+	_check_logger($params->{'logger'});
 
 	# from_env()'s environment is not configuration: keep it away from
 	# Object::Configure
@@ -1118,6 +1125,25 @@ sub _notify
 		$logger->warn($msg);
 	} else {
 		Carp::carp($msg);
+	}
+	return;
+}
+
+# -- _check_logger ---------------------------------------------------------
+# Purpose:      Refuse an object that cannot be used as a logger.
+# Entry:        $logger -- the logger argument, in any form, or undef.
+# Exit:         Returns nothing; croaks on an object without warn/info/error.
+# Major premise: A logger object is told things with warn, info and error.
+# Minor premise: Anything that is not an object is a form that
+#	Object::Configure turns into a Log::Abstraction.
+# Impossible: a blessed logger that lacks one of the three.
+sub _check_logger
+{
+	my $logger = $_[0];
+
+	return unless(Scalar::Util::blessed($logger));
+	unless($logger->can('warn') && $logger->can('info') && $logger->can('error')) {
+		Carp::croak('Logger must be a blessed object with warn/info/error methods');
 	}
 	return;
 }
@@ -2256,6 +2282,9 @@ sub _find_language
 
 	$self->_trace('Entered _find_language');
 
+	# Nothing left over, say from a cache entry holding only some of the
+	# fields, may be mixed with what is about to be worked out
+	delete @{$self}{@LANGUAGE_FIELDS};
 	$self->{_rlanguage} = $UNKNOWN;
 	$self->{_slanguage} = $UNKNOWN;
 
@@ -2588,81 +2617,79 @@ sub _resolve_sublanguage_match
 	$self->_debug("http_accept_language = $header");
 	$variety = lc($variety);
 
-	if(!defined($self->{_sublanguage})) {
-		$self->_get_closest($alpha2, $alpha2);
-		$self->_debug("Find the country code for $variety");
+	$self->_get_closest($alpha2, $alpha2);
+	$self->_debug("Find the country code for $variety");
 
-		my ($from_cache, $language_name, $db_error);
-		my $is_alpha2 = (length($variety) == 2);
-		if($self->{_cache} && $is_alpha2) {
-			$from_cache = $self->_cache_get_valid($CACHE_NS . "variety:$variety", $NAME_CODE_RE);
-		}
+	my ($from_cache, $language_name, $db_error);
+	my $is_alpha2 = (length($variety) == 2);
+	if($self->{_cache} && $is_alpha2) {
+		$from_cache = $self->_cache_get_valid($CACHE_NS . "variety:$variety", $NAME_CODE_RE);
+	}
 
-		if(!$is_alpha2) {
-			# "419" or "arg": not in Locale::Object's two-letter table
-			$language_name = $self->_region_name($variety);
-		} elsif(defined($from_cache)) {
-			$self->_debug("$variety is in cache as $from_cache");
-			# Cache stores "countryname=langcode" (e.g. "United Kingdom=en").
-			# Splitting on = gives the country name as the first field.
-			($language_name) = split(/=/, $from_cache);
-			# A poisoned entry such as "=en" has an empty name; treat it as a miss
-			# ($NAME_CODE_RE has already refused one, so there is none here)
-			# TODO: Unreachable code detected during path analysis. Investigate for removal.
-			undef $language_name unless defined($language_name) && length($language_name);
-		} elsif($_locale_object_db_ok // 1) {
-			# Locale::Object's SQLite database is absent on some Windows
-			# installations; the sentinel avoids repeated failed new() calls.
-			# Keep the error in a lexical: $@ itself may still hold an
-			# unrelated error from the caller when this branch is skipped.
-			eval {
-				my $db = Locale::Object::DB->new();
-				my @results = @{$db->lookup(
-					table         => 'country',
-					result_column => 'name',
-					search_column => 'code_alpha2',
-					value         => $variety
-				)};
-				$_locale_object_db_ok = 1;
-				if(defined($results[0])) {
-					$language_name = $self->_code2countryname($variety);
-				} else {
-					$self->_debug("Can't find the country code for $variety in Locale::Object::DB");
-				}
-				1;
-			} or $db_error = ($@ || 'unknown error');
-			if($db_error) {
-				$_locale_object_db_ok = 0
-					if $db_error =~ /database was not in/;
-				# fall through: $language_name stays undef, caught below
+	if(!$is_alpha2) {
+		# "419" or "arg": not in Locale::Object's two-letter table
+		$language_name = $self->_region_name($variety);
+	} elsif(defined($from_cache)) {
+		$self->_debug("$variety is in cache as $from_cache");
+		# Cache stores "countryname=langcode" (e.g. "United Kingdom=en").
+		# Splitting on = gives the country name as the first field.
+		($language_name) = split(/=/, $from_cache);
+		# A poisoned entry such as "=en" has an empty name; treat it as a miss
+		# ($NAME_CODE_RE has already refused one, so there is none here)
+		# TODO: Unreachable code detected during path analysis. Investigate for removal.
+		undef $language_name unless defined($language_name) && length($language_name);
+	} elsif($_locale_object_db_ok // 1) {
+		# Locale::Object's SQLite database is absent on some Windows
+		# installations; the sentinel avoids repeated failed new() calls.
+		# Keep the error in a lexical: $@ itself may still hold an
+		# unrelated error from the caller when this branch is skipped.
+		eval {
+			my $db = Locale::Object::DB->new();
+			my @results = @{$db->lookup(
+				table         => 'country',
+				result_column => 'name',
+				search_column => 'code_alpha2',
+				value         => $variety
+			)};
+			$_locale_object_db_ok = 1;
+			if(defined($results[0])) {
+				$language_name = $self->_code2countryname($variety);
+			} else {
+				$self->_debug("Can't find the country code for $variety in Locale::Object::DB");
 			}
+			1;
+		} or $db_error = ($@ || 'unknown error');
+		if($db_error) {
+			$_locale_object_db_ok = 0
+				if $db_error =~ $NO_DATABASE_RE;
+			# fall through: $language_name stays undef, caught below
 		}
+	}
 
-		if($db_error || !defined($language_name)) {
-			$self->_warn({ warning => $db_error }) if $db_error;
-			# Locale::Object DB may be absent (common on Windows CI); fall back to
-			# the short-name table / Locale::Codes before giving up.
-			$language_name = $self->_country_short_name($variety);
-		}
-		if(!defined($language_name)) {
-			$self->_debug(__PACKAGE__, ': ', __LINE__, ': setting sublanguage to Unknown');
-			$self->{_sublanguage} = $UNKNOWN;
-			$self->_warn({ warning => "Can't determine values for $header" });
-		} else {
-			$self->{_sublanguage} = $language_name;
-			$self->_debug('variety name ', $self->{_sublanguage});
-			if($self->{_cache} && $is_alpha2 && !defined($from_cache)) {
-				# Store "countryname=langcode" so future cache hits return the country
-				# name in the first field.  Previously this stored the language name
-				# ("English=en" for en-gb) which was wrong -- the cache-hit branch
-				# split on = and used the first field as the sublanguage (country) name.
-				$self->_debug("Set variety:$variety to $language_name=$self->{_slanguage_code_alpha2}");
-				$self->_cache_call($self->{_cache}, 'set',
-					$CACHE_NS . "variety:$variety",
-					"$language_name=$self->{_slanguage_code_alpha2}",
-					$CACHE_TTL_LONG
-				);
-			}
+	if($db_error || !defined($language_name)) {
+		$self->_warn({ warning => $db_error }) if $db_error;
+		# Locale::Object DB may be absent (common on Windows CI); fall back to
+		# the short-name table / Locale::Codes before giving up.
+		$language_name = $self->_country_short_name($variety);
+	}
+	if(!defined($language_name)) {
+		$self->_debug(__PACKAGE__, ': ', __LINE__, ': setting sublanguage to Unknown');
+		$self->{_sublanguage} = $UNKNOWN;
+		$self->_warn({ warning => "Can't determine values for $header" });
+	} else {
+		$self->{_sublanguage} = $language_name;
+		$self->_debug('variety name ', $self->{_sublanguage});
+		if($self->{_cache} && $is_alpha2 && !defined($from_cache)) {
+			# Store "countryname=langcode" so future cache hits return the country
+			# name in the first field.  Previously this stored the language name
+			# ("English=en" for en-gb) which was wrong -- the cache-hit branch
+			# split on = and used the first field as the sublanguage (country) name.
+			$self->_debug("Set variety:$variety to $language_name=$self->{_slanguage_code_alpha2}");
+			$self->_cache_call($self->{_cache}, 'set',
+				$CACHE_NS . "variety:$variety",
+				"$language_name=$self->{_slanguage_code_alpha2}",
+				$CACHE_TTL_LONG
+			);
 		}
 	}
 
@@ -4781,7 +4808,7 @@ sub _code2country
 		eval { $rc = Locale::Object::Country->new(code_alpha2 => $code) };
 		if($@) {
 			$_locale_object_db_ok = 0
-				if $@ =~ /database was not in/;
+				if $@ =~ $NO_DATABASE_RE;
 			$rc = undef;
 		} else {
 			$_locale_object_db_ok = 1;

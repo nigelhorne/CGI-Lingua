@@ -2613,4 +2613,13 @@ subtest '_check_geo_providers: default, names, hashes and hostile entries' => su
 	ok(!(grep { /secret|pass|[\r\n]/ } @log), 'no key, password or line break is logged');
 };
 
+require Log::Abstraction;
+
+subtest '_check_logger: only an object without warn/info/error is refused' => sub {
+	lives_ok { CGI::Lingua::_check_logger($_) } 'not an object' for(undef, [], {}, 'file', sub { });
+	lives_ok { CGI::Lingua::_check_logger(Log::Abstraction->new(logger => [])) } 'a logger object';
+	throws_ok { CGI::Lingua::_check_logger(bless({}, 'Function::NoLogger')) }
+		qr/^Logger must be a blessed object with warn\/info\/error methods/, 'an object that cannot log';
+};
+
 done_testing();
