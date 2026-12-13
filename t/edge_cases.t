@@ -1429,4 +1429,18 @@ subtest 'upstream: HTTP 500 bodies and dropped connections' => sub {
 	}
 };
 
+subtest 'anchors: a browser country ending in a newline is not a code' => sub {
+	plan(skip_all => 'HTTP::BrowserDetect not installed') unless eval { require HTTP::BrowserDetect; 1 };
+	local %ENV = (HTTP_USER_AGENT => 'x (y; z)');
+	my $l = CGI::Lingua->new(supported => ['en']);
+	my @asked;
+	Test::Mockingbird::mock('HTTP::BrowserDetect', 'country', sub { "IT\n" });
+	Test::Mockingbird::mock('CGI::Lingua', 'country', sub { return });
+	Test::Mockingbird::mock('CGI::Lingua', '_code2country', sub { push @asked, $_[1]; return 'object' });
+	my $got = $l->locale();
+	Test::Mockingbird::restore_all();
+	ok(!defined($got), 'no locale');
+	is_deeply(\@asked, [], 'never looked up');
+};
+
 done_testing();

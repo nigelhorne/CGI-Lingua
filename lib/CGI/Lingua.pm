@@ -126,7 +126,14 @@ Readonly my $LOCALE_RE => qr/^([A-Za-z0-9_.\-@]{1,$ACCEPT_LANG_MAX})\z/a;
 # The language tag a locale stands for: its language, and its territory if it
 # has one ("en_US.UTF-8" is en-US).  A hyphen is taken too, for "LANG=en-US".
 # "C", "POSIX" and other names that are not a language do not match.
-Readonly my $LOCALE_TAG_RE => qr/^([A-Za-z]{2,3})(?:[_-]([A-Za-z]{2}|[0-9]{3}))?(?:\.[A-Za-z0-9_\-]+)?(?:\@[A-Za-z0-9_\-]+)?\z/a;
+Readonly my $LOCALE_TAG_RE => qr{
+	\A
+	([A-Za-z]{2,3})				# 1: the language
+	(?: [_-] ([A-Za-z]{2} | [0-9]{3}) )?	# 2: the territory
+	(?: \. [A-Za-z0-9_\-]++ )?		# a codeset: ".UTF-8"
+	(?: \@ [A-Za-z0-9_\-]++ )?		# a modifier, such as "euro"
+	\z
+}ax;
 
 # The locale variables, in the order POSIX consults them for the language of
 # messages: the first that is set and not empty decides.
@@ -134,11 +141,47 @@ Readonly my @LOCALE_VARS => qw(LC_ALL LC_MESSAGES LANG);
 
 # A supported-list entry: a language tag such as "en", "en-gb", "es-419" or
 # "zh-Hant" (an underscore is accepted for "en_gb").  "english" is not one.
-Readonly my $SUPPORTED_RE => qr/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*\z/a;
+Readonly my $SUPPORTED_RE => qr{
+	\A
+	[A-Za-z]{2,3}+				# the language
+	# Subtags.  Each starts with its separator, so there is only one way to
+	# divide a string and nothing to backtrack over: possessive is safe
+	(?: [-_] [A-Za-z0-9]{2,8}+ )*+
+	\z
+}ax;
 
 # An IP address as accepted from REMOTE_ADDR, before Data::Validate::IP checks
 # it properly: dotted quad, or IPv6 including ::ffff:a.b.c.d.  Captures it.
-Readonly my $IP_SHAPE_RE => qr/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-fA-F:]{2,39}|[0-9a-fA-F:]{2,30}:(?:\d{1,3}\.){3}\d{1,3})\z/a;
+Readonly my $IP_SHAPE_RE => qr{
+	\A
+	(					# 1: the whole address
+		\d{1,3} \. \d{1,3} \. \d{1,3} \. \d{1,3}	# IPv4
+	|
+		[0-9a-fA-F:]{2,39}			# IPv6, in groups only
+	|
+		# IPv6 ending in a dotted quad.  Not possessive: the first part
+		# must give back the ":" that comes before the quad
+		[0-9a-fA-F:]{2,30} : (?: \d{1,3} \. ){3} \d{1,3}
+	)
+	\z
+}ax;
+
+# The weight of an Accept-Language entry: where it starts, and what RFC 7231
+# allows after it (0 to 1, at most three decimals).  Both are read only by
+# _parse_weight(), except that $WEIGHT_RE also says whether there is one.
+Readonly my $WEIGHT_RE => qr/;\s*+q\s*+=/i;
+Readonly my $QVALUE_RE => qr{
+	\A
+	(?:
+		0 (?: \. [0-9]{0,3}+ )?+	# 0 to 0.999
+	|
+		1 (?: \. 0{0,3}+ )?+		# 1
+	)
+	\z
+}x;
+
+# A dotted quad, its four numbers captured; their range is checked by the caller
+Readonly my $QUAD_RE => qr/\A(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a;
 
 # An IPv6 address has eight 16-bit groups of one to four hex digits (_is_ipv6)
 Readonly my $IPV6_GROUPS => 8;
@@ -201,13 +244,28 @@ Readonly my $API_KEY_RE     => qr/^[A-Za-z0-9_\-]{1,128}\z/a;
 
 # A caller's own provider: an http(s) URL with {ip} after the host.  Captures
 # the host, which names the provider in messages (the rest may hold an API key).
-Readonly my $PROVIDER_URL_RE   => qr{^https?://([A-Za-z0-9.\-\[\]:]+)/[^\s{}]*\{ip\}[^\s{}]*\z}a;
-Readonly my $PROVIDER_FIELD_RE => qr/^[A-Za-z0-9_\-]{1,64}(?:\.[A-Za-z0-9_\-]{1,64}){0,3}\z/a;
+Readonly my $PROVIDER_URL_RE   => qr{
+	\A
+	https?+ ://
+	([A-Za-z0-9.\-\[\]:]++)		# 1: the host, with any port
+	/
+	[^\s\{\}]*+				# no brace here, so this stops at the placeholder
+	\{ip\}
+	[^\s\{\}]*+
+	\z
+}ax;
+Readonly my $PROVIDER_FIELD_RE => qr/\A[A-Za-z0-9_\-]{1,64}+(?:\.[A-Za-z0-9_\-]{1,64}+){0,3}+\z/a;
 
 # A language range that lookup can truncate ("zh-Hant-CN-x-private"), a
 # Content-Language value, and the field names a Vary header may hold
-Readonly my $RANGE_RE            => qr/^[A-Za-z]{1,8}(?:[-_][A-Za-z0-9]{1,8})*\z/a;
-Readonly my $CONTENT_LANGUAGE_RE => qr/^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*(?:[ \t]*,[ \t]*[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*)*\z/a;
+Readonly my $RANGE_RE            => qr/\A[A-Za-z]{1,8}+(?:[-_][A-Za-z0-9]{1,8}+)*+\z/a;
+Readonly my $HEADER_TAG_RE       => qr/[A-Za-z]{1,8}+(?:-[A-Za-z0-9]{1,8}+)*+/a;
+Readonly my $CONTENT_LANGUAGE_RE => qr{
+	\A
+	$HEADER_TAG_RE					# the first tag
+	(?: [ \t]*+ , [ \t]*+ $HEADER_TAG_RE )*+	# then any more, after commas
+	\z
+}ax;
 Readonly my $VARY_RE             => qr/^[A-Za-z0-9\-_*, \t]{0,1024}\z/a;
 Readonly my $VARY_FIELD          => 'Accept-Language';
 
@@ -476,6 +534,9 @@ The web server sets this from the browser's C<Accept-Language> header,
 for example C<fr-CA,fr;q=0.9,en;q=0.8>.
 Languages with a higher C<q> value are tried first.
 A language with C<q=0> means "not acceptable" (RFC 7231) and is never chosen.
+Nor is one whose C<q> is not a number from 0 to 1 with at most three decimal
+places, as RFC 7231 requires (C<q=2>, C<q=.5>, or anything after the number,
+such as a second C<q>). The C<q> itself may be in either case.
 Some browsers still send the old tag C<en-uk>; it is treated as C<en-gb>
 (the code for the United Kingdom is C<gb>), with a warning.
 
@@ -1982,7 +2043,8 @@ C<Accept-Language: zh-Hant-TW, fr-CA;q=0.8> the answer is
     ['zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr']
 
 Tags are given their usual spelling (C<zh-Hant-TW>), C<_> becomes C<->, and
-C<en-uk> becomes C<en-GB>. A tag given C<q=0> is left out, as are C<*> and
+C<en-uk> becomes C<en-GB>. A tag given C<q=0>, or a C<q> that is not valid
+(see L</language>), is left out, as are C<*> and
 anything that is not a language tag. Each tag holds only letters, digits and
 C<->, so it is safe to use in a file name.
 
@@ -2031,14 +2093,9 @@ sub lookup_chain
 	# Tags refused with q=0 must not come back as the short form of another
 	my %refused;
 	for my $item (split(/,/, $wanted)) {
-		if($item =~ /^\s*([^;\s]+)\s*;\s*q\s*=\s*0(?:\.0{0,3})?\s*\z/i) {
-			my $tag = $1;
-			$refused{lc(_canonical_tag($tag))} = 1 if($tag =~ $RANGE_RE);
-		}
+		my ($tag, $q) = _parse_weight($item);
+		$refused{lc(_canonical_tag($tag))} = 1 if(defined($q) && ($q == 0) && ($tag =~ $RANGE_RE));
 	}
-
-	$wanted = _acceptable_tags($wanted);
-	return [] unless(defined($wanted));
 
 	my (@chain, %seen);
 	for my $token (@{$self->_sorted_tokens($wanted)}) {
@@ -2302,7 +2359,7 @@ sub _find_language
 
 	my $http_accept_language = $self->_what_language();
 
-	if(defined($http_accept_language) && ($http_accept_language =~ /;\s*q\s*=/i)) {
+	if(defined($http_accept_language) && ($http_accept_language =~ $WEIGHT_RE)) {
 		$http_accept_language = _acceptable_tags($http_accept_language);
 		$self->_debug('Accept-Language after dropping unacceptable tags: ', $http_accept_language // '(none)');
 	}
@@ -2341,7 +2398,7 @@ sub _find_language
 		# Last-chance: 2-char or xx-xx header where we have no match
 		if(
 			((!$self->{_rlanguage}) || ($self->{_rlanguage} eq $UNKNOWN))
-			&& ((length($http_accept_language) == 2) || ($http_accept_language =~ /^..-(?:..|[0-9]{3})$/))
+			&& ((length($http_accept_language) == 2) || ($http_accept_language =~ /\A..-(?:..|[0-9]{3})\z/))
 		) {
 			$self->{_rlanguage} = $self->_code2language($http_accept_language) || $UNKNOWN;
 		}
@@ -2352,6 +2409,36 @@ sub _find_language
 
 	# Fall back to the official language of the visitor's country
 	$self->_find_language_from_ip($http_accept_language);
+}
+
+# -- _parse_weight ----------------------------------------------------------
+# Purpose:      Split one entry of an Accept-Language header into its range
+#               and its weight.  The only reading of "q=" in the module.
+# Entry:        $entry -- the text between two commas.
+# Exit:         ($range, $q): $range without outer white space, maybe empty;
+#               $q is 1 when no weight is given, the number given (0 means
+#               "not acceptable"), or undef when what follows "q=" is not a
+#               qvalue of RFC 7231 section 5.3.1.
+# Major premise: The weight is the last thing in an entry, and "q" may be in
+#	either case.
+# Minor premise: There is a weight or there is not.
+# Conclusion: everything after the first "q=" must be a qvalue, so a second
+#	weight or any other text makes the entry malformed.
+# Impossible: A weight below 0 or above 1.
+sub _parse_weight
+{
+	my ($range, $weight) = split($WEIGHT_RE, $_[0], 2);
+	$range //= '';
+	for my $part ($range, $weight) {
+		next unless(defined($part));
+		$part =~ s/\A\s++//;
+		# The look-behind lets a match start only at the first of a run of
+		# spaces, so a long run inside the text is read once, not squared
+		$part =~ s/(?<!\s)\s++\z//;
+	}
+
+	return ($range, 1) unless(defined($weight));
+	return ($range, ($weight =~ $QVALUE_RE) ? $weight + 0 : undef);
 }
 
 # -- _acceptable_tags -------------------------------------------------------
@@ -2372,12 +2459,8 @@ sub _acceptable_tags
 
 	my @acceptable;
 	for my $tag (split(/\s*,\s*/, $header)) {
-		if($tag =~ /;\s*q\s*=\s*(\S*?)\s*\z/i) {
-			my $q = $1;
-			next unless $q =~ /^(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/;
-			next if $q == 0;
-		}
-		push @acceptable, $tag;
+		my (undef, $q) = _parse_weight($tag);
+		push @acceptable, $tag if($q);	# neither refused (0) nor malformed (undef)
 	}
 	return @acceptable ? join(',', @acceptable) : undef;
 }
@@ -2428,7 +2511,7 @@ sub _accept_language_match
 
 	# I18N-AcceptLanguage strict mode can return a sublanguage variant when
 	# the request contains a sublanguage we don't support; force a retry.
-	if($l && ($http_accept_language =~ /-/) && ($http_accept_language !~ qr/$l/i)) {
+	if($l && ($http_accept_language =~ /-/) && ($http_accept_language !~ /\Q$l\E/i)) {
 		$self->_debug('Forcing fallback');
 		undef $l;
 	}
@@ -2455,21 +2538,16 @@ sub _accept_language_match
 #               descending quality value so fallback scans honour q= priority.
 # Entry:        $header -- validated Accept-Language string.
 # Exit:         Arrayref of [$language_tag, $quality] pairs, highest q first.
+# Major premise: Only an acceptable entry is a candidate.
+# Minor premise: _parse_weight() says which are: q above 0.
+# Impossible: A refused or malformed entry being returned.
 sub _sorted_tokens
 {
 	my ($self, $header) = @_;
 	my @tokens;
-	# Major premise: a token is stored with no outer white space.
-	# Minor premise: the q= pattern is not anchored, so leading space
-	#	does not stop it matching.
-	# Conclusion: one trim, after q= is removed, is enough.
 	for my $token (split /,/, $header) {
-		my $q = 1.0;
-		if($token =~ s/;\s*q\s*=\s*(\d+(?:\.\d+)?)//) {
-			$q = $1 + 0;
-		}
-		$token =~ s/^\s+|\s+$//g;
-		push @tokens, [$token, $q] if length $token;
+		my ($range, $q) = _parse_weight($token);
+		push @tokens, [$range, $q] if($q && length($range));
 	}
 	return [sort { $b->[1] <=> $a->[1] } @tokens];
 }
@@ -2491,7 +2569,7 @@ sub _scan_sublanguage_pairs
 	$self->_debug(__PACKAGE__, ': ', __LINE__, ': scan q-sorted tokens for xx-yy pairs');
 	for my $entry (@{$sorted}) {
 		my ($tag) = @{$entry};
-		next unless $tag =~ /^(..)-(..|[0-9]{3}|[A-Za-z]{3})$/;
+		next unless $tag =~ /\A(..)-(..|[0-9]{3}|[A-Za-z]{3})\z/;
 		my ($base, $sub) = ($1, $2);
 		# Three letters may be something else, such as "zh-yue"
 		next if(($sub =~ /^[A-Za-z]{3}\z/) && !defined($self->_region_name($sub)));
@@ -2550,7 +2628,7 @@ sub _resolve_match
 	return $self->_resolve_base_match($l, $requested_sublanguage, $http_accept_language) if($l !~ /^..-../);
 
 	# Sublanguage match (e.g. 'en-gb') -- resolve both language and variant
-	return 0 unless($l =~ /(.+)-(..|[0-9]{3}|[A-Za-z]{3})$/);
+	return 0 unless($l =~ /(.+)-(..|[0-9]{3}|[A-Za-z]{3})\z/);
 	return $self->_resolve_sublanguage_match($l, $1, $2, $http_accept_language);
 }
 
@@ -2577,11 +2655,11 @@ sub _resolve_base_match
 
 	# Attempt to name the sublanguage the client actually asked for
 	my $sl;
-	if($header =~ /..-(..)$/) {
+	if($header =~ /..-(..)\z/) {
 		$self->_debug($1);
 		$sl = $self->_code2country($1);
 		$requested_sublanguage //= $1;
-	} elsif($header =~ /..-([0-9]{3}|[a-z]{3})$/i) {
+	} elsif($header =~ /..-([0-9]{3}|[a-z]{3})\z/aai) {
 		my $region = $1;
 		$requested_sublanguage //= $region
 			if(($region =~ /^[0-9]/) || defined($self->_region_name($region)));
@@ -2737,7 +2815,7 @@ sub _find_language_from_ip
 	if(!defined($country) && (my $c = $self->_what_language())) {
 		if($self->{_what_language_from_locale} && ($c =~ /^[A-Za-z]{2,3}-([A-Za-z]{2})\z/)) {
 			$country = $1;
-		} elsif($c =~ /^(..)$/) {
+		} elsif($c =~ /\A(..)\z/) {
 			$country = $1;
 		}
 	}
@@ -3143,7 +3221,7 @@ sub country {
 		$self->_debug("$ip isn't IPv4. Is it IPv6?");
 		if($ip eq '::1') {
 			$ip = '127.0.0.1';    # normalise loopback
-		} elsif($ip =~ /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i) {
+		} elsif($ip =~ /\A::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\z/aai) {
 			$ip = $1;             # normalise IPv4-mapped IPv6 (::ffff:a.b.c.d) to plain IPv4
 			# \d{1,3} matches 0-999; validate range before geo lookups because
 			# some inet_aton implementations wrap out-of-range octets modulo 256,
@@ -3462,7 +3540,7 @@ sub _clean_country_code
 	# comment (e.g. "GB # United Kingdom").  Anything else (CRLF injection
 	# leftovers, embedded headers) returns undef so the caller can discard it
 	# rather than propagating a malformed string through the geo pipeline.
-	if($raw =~ /^([A-Za-z]{2})\s*(?:#.*)?$/) {
+	if($raw =~ /\A([A-Za-z]{2})\s*+(?:#.*+)?\z/a) {
 		return $1;
 	}
 	return;
@@ -3480,7 +3558,7 @@ sub _clean_country_code
 sub _in_baidu_subnet
 {
 	my $ip = shift;
-	return 0 unless defined($ip) && $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a;
+	return 0 unless defined($ip) && $ip =~ $QUAD_RE;
 	# pack('C') wraps octets above 255 (300 becomes 44), which would put a
 	# malformed address such as 185.10.104.300 inside the subnet
 	return 0 if grep { $_ > 255 } ($1, $2, $3, $4);
@@ -3735,11 +3813,9 @@ sub _find_locale {
 
 	# First try: parse the language tag from the User-Agent parenthetical
 	if(defined($agent) && ($agent =~ /\((.+)\)/)) {
-		foreach(split(/;/, $1)) {
-			my $candidate = $_;
-			$candidate =~ s/^\s+|\s+$//g;    # trim both ends
-
-			if($candidate =~ /^[a-zA-Z]{2}-([a-zA-Z]{2})$/) {
+		foreach my $candidate (split(/;/, $1)) {
+			# One anchored match, spaces and all: nothing to trim first
+			if($candidate =~ /\A\s*+[a-zA-Z]{2}-([a-zA-Z]{2})\s*+\z/) {
 				local $SIG{__WARN__} = undef;
 				if(my $c = $self->_code2country($1)) {
 					return $c;
@@ -3754,7 +3830,7 @@ sub _find_locale {
 			# the third-party module and is not yet untainted or range-checked.
 			if($browser) {
 				my $bc = $browser->country() // '';
-				if($bc =~ /^([A-Za-z]{2})$/a) {
+				if($bc =~ /\A([A-Za-z]{2})\z/a) {
 					if(my $c = $self->_code2country($1)) {
 						return $c;
 					}
@@ -4987,7 +5063,7 @@ sub _is_ipv4 {
 	my $ip = shift;
 	# /a: without it \d also matches non-ASCII digits such as U+0661, which
 	# then compare as 0 and make "\x{661}.\x{661}.\x{661}.\x{661}" look valid
-	return unless defined($ip) && $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a;
+	return unless defined($ip) && $ip =~ $QUAD_RE;
 	# A leading zero is refused, as Data::Validate::IP does: inet_aton reads
 	# "010" as octal 8, while the range checks here would read it as 10
 	return !(grep { ($_ > 255) || /^0\d/ } ($1, $2, $3, $4));

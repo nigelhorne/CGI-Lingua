@@ -659,7 +659,18 @@ subtest '_acceptable_tags(), _canonical_tag() and _sorted_tokens()' => sub {
 
 	my ($l) = obj();
 	is_deeply($l->_sorted_tokens(''), [], 'sort P1: empty');
-	is_deeply($l->_sorted_tokens(' ,a;q=.x,b;q=2'), [['b', 2], ['a;q=.x', 1]], 'sort P2: blank, unparsed q, number');
+	is_deeply($l->_sorted_tokens(' ,a;q=.x,b;q=2,c;q=0,;q=1,d;q=0.5,e'), [['e', 1], ['d', 0.5]],
+		'sort P2: blank, malformed, refused, no range, weighted, plain');
+};
+
+subtest '_parse_weight(): no weight, a good one, a bad one' => sub {
+	my $parse = sub { return [ CGI::Lingua::_parse_weight($_[0]) ] };
+
+	is_deeply($parse->(''), ['', 1], 'P1: empty: no range, no weight');
+	is_deeply($parse->(' fr-CA '), ['fr-CA', 1], 'P2: no weight');
+	is_deeply($parse->("fr ;\tQ = 0.5 "), ['fr', 0.5], 'P3: a weight, either case, spaced');
+	is_deeply($parse->(';q=0'), ['', 0], 'P4: refused, no range');
+	is_deeply($parse->("fr;q=$_"), ['fr', undef], "P5: q=$_ is malformed") for('', '2', '.5', '1.5', '0.1234', '1 x', '1;q=1');
 };
 
 subtest 'Matching: strict, then pairs, then plain tokens' => sub {

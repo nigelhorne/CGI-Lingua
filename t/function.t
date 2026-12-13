@@ -2622,4 +2622,37 @@ subtest '_check_logger: only an object without warn/info/error is refused' => su
 		qr/^Logger must be a blessed object with warn\/info\/error methods/, 'an object that cannot log';
 };
 
+subtest '_parse_weight: the qvalue grammar of RFC 7231, exactly' => sub {
+	for my $good (qw(0 1 0. 1. 0.5 0.999 1.0 1.000 0.000)) {
+		is((CGI::Lingua::_parse_weight("en;q=$good"))[1], $good + 0, "q=$good");
+	}
+	for my $bad (qw(2 01 1.001 0.0001 .5 -1 +1 1e0 abc 0x1 1,0)) {
+		is((CGI::Lingua::_parse_weight("en;q=$bad"))[1], undef, "q=$bad");
+	}
+	is_deeply([ CGI::Lingua::_parse_weight('en;level=1') ], [ 'en;level=1', 1 ], 'another parameter is not a weight');
+};
+
+subtest 'q=: the order of preference does not depend on the spelling' => sub {
+	# I18N::AcceptLanguage reads the weights for itself; it must agree
+	for my $header ('de;q=0.5,fr;q=0.9', 'de;q=0.5,fr;Q=0.9', 'de;Q=0.5,fr', 'de ; q = 0.5 , fr ; q = 1.') {
+		local %ENV = (HTTP_ACCEPT_LANGUAGE => $header);
+		my $l = CGI::Lingua->new(supported => ['de', 'fr'], dont_use_ip => 1);
+		is($l->language(), 'French', "'$header'");
+	}
+};
+
+subtest 'q=: language() and lookup_chain() read it the same way' => sub {
+	# header => acceptable?
+	my %case = (
+		'fr;Q=0.5' => 1, 'fr;q=1.' => 1, ' fr ; q = 0.7 ' => 1,
+		'fr;Q=0' => 0, 'fr;q=0.' => 0, 'fr;q=2' => 0, 'fr;q=0.5 x' => 0, 'fr;q=0.8;q=0.5' => 0,
+	);
+	for my $header (sort keys %case) {
+		local %ENV = (HTTP_ACCEPT_LANGUAGE => $header);
+		my $l = CGI::Lingua->new(supported => ['fr'], dont_use_ip => 1);
+		is($l->language(), $case{$header} ? 'French' : 'Unknown', "'$header': language()");
+		is_deeply($l->lookup_chain(), $case{$header} ? ['fr'] : [], "'$header': lookup_chain()");
+	}
+};
+
 done_testing();

@@ -45,6 +45,11 @@ Revision history for CGI-Lingua
 	- A REMOTE_ADDR that is not an IP address is escaped in the warning from
 	  country() and time_zone(), so a newline in it cannot forge a log line
 	[ Bug Fixes ]
+	- "q=" is now read one way everywhere: lookup() and lookup_chain() were
+	  empty for headers that language() accepted, such as "fr;Q=0.5" and
+	  "fr;q=1.".  A tag with anything but a valid number after "q=" is ignored
+	- Regular expressions that ended with "$" now end with "\z", so that a
+	  value ending in a newline is not accepted
 	- A copy made with $obj->new(logger => ...) treats the logger as new()
 	  does; an array reference, say, no longer dies when first used
 	- A cache entry holding only some of the language answers could leave
