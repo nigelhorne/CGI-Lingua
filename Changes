@@ -49,8 +49,12 @@ Revision history for CGI-Lingua
 	  supported list is now matched; language() was 'Unknown'.
 	  requested_language() names these regions, and three-letter country
 	  codes such as es-ARG
+	- An object that was destroyed before working anything out saved an
+	  empty entry to the cache, which stopped later objects for the same
+	  visitor from saving their answers for a month
 	[ Tests ]
 	- New t/domain.t: partitions and boundary values of every input
+	- New t/transition.t: the transitions in the STATE DIAGRAM
 
 0.88	Sun Nov  8 10:34:04 AM EST 2026
 	[ Incompatible changes ]

@@ -511,7 +511,8 @@ Private addresses (such as C<192.168.1.1>) and loopback addresses
 
 Each object remembers its answers, so a second call to the same method is fast.
 If you give a C<cache> to L</new>, answers are also stored in the cache when the
-object is destroyed. The next object created for the same IP address, the same
+object is destroyed. An object that worked nothing out stores nothing.
+The next object created for the same IP address, the same
 requested language and the same C<supported> list starts with those answers.
 
 =head1 SUBROUTINES/METHODS
@@ -1359,6 +1360,12 @@ sub DESTROY {
 		$request,
 	);
 	return unless defined($key);	# REMOTE_ADDR is not a valid address
+
+	# An object that worked nothing out has nothing to save: an entry of nulls
+	# would stop later objects for this visitor from saving their answers
+	my %state = map { $_ => $self->{$_} } keys %RESTORABLE;
+	return unless(grep { defined } values %state);
+
 	return if $self->_cache_call($cache, 'get', $key);
 
 	$self->_debug("Storing self in cache as $key");
@@ -1369,8 +1376,6 @@ sub DESTROY {
 	# cannot deliver a blob that executes code via STORABLE_thaw hooks.
 	# Only the fields new() will accept back (see %RESTORABLE).  _sublanguage
 	# used to be left out, so sublanguage() was undef after a restore.
-	my %state = map { $_ => $self->{$_} } keys %RESTORABLE;
-
 	$self->_cache_call($cache, 'set', $key, JSON::PP::encode_json(\%state), $CACHE_TTL_LONG);
 }
 
@@ -5414,14 +5419,14 @@ Part 5: the life of the object
       |   no cache entry, or        ^      object goes out of     side effect:
       |   no REMOTE_ADDR            |      scope (DESTROY)        if cache and
       |                             |                             REMOTE_ADDR are
-      +---- valid cache entry ------+                             set and no entry
-      |     found (the six answer   |                             exists yet, the
-      |     fields restored, each   |                             answers are saved
-      |     checked; geo sentinels  |                             to the cache as
-      |     reset to UNKNOWN)       |                             JSON
-      |                             |
-      +---- malformed cache entry --+
-      |     found (removed, warned;
+      +---- valid cache entry ------+                             set, there is
+      |     found (the six answer   |                             at least one
+      |     fields restored, each   |                             answer and no
+      |     checked; geo sentinels  |                             entry exists
+      |     reset to UNKNOWN)       |                             yet, the
+      |                             |                             answers are
+      +---- malformed cache entry --+                             saved to the
+      |     found (removed, warned;                               cache as JSON
       |     answers worked out again)
       |
       +---- REMOTE_ADDR not a valid address: the cache is not used

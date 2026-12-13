@@ -77,6 +77,7 @@ t/rt86809.t
 t/strict.t
 t/sub-lang.t
 t/time_zone.t
+t/transition.t
 t/unit.t
 t/unused.t
 t/usgb.t
