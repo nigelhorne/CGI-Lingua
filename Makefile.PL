@@ -108,7 +108,7 @@ WriteMakefile(
 		'DBD::SQLite' => 0,	# Locale::Object doesn't declare this prerequisite
 		'HTTP::BrowserDetect' => 0,
 		'I18N::AcceptLanguage' => 0,
-		'JSON::PP' => 2.27,	# cache serialisation; in core from 5.13.9, explicit for 5.10/5.12 compat
+		'JSON::PP' => 2.27,	# cache serialisation
 		'Locale::Codes' => 3.59,	# Silence noisy warn messages in perl 5.28
 		'Locale::Language' => 0,
 		'Locale::Object' => 0.80,	# Fix for RT#131347
@@ -170,7 +170,7 @@ WriteMakefile(
 			}
 		},
 	},
-	MIN_PERL_VERSION	=> '5.10.1'	# //= and defined-or used throughout
+	MIN_PERL_VERSION	=> '5.026'	# Object::Configure and Log::Abstraction need it
 );
 
 # Return a description of the first local geo database that CGI::Lingua

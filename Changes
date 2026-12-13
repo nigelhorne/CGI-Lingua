@@ -2,6 +2,8 @@ Revision history for CGI-Lingua
 
 0.89
 	[ Incompatible changes ]
+	- Perl 5.26 or later is now required (was 5.10.1): current releases of
+	  prerequisites such as Object::Configure and Log::Abstraction need it
 	- country() no longer asks geoplugin.net, which has no free tier any
 	  more; it asks https://country.is/ instead, so that service is now sent
 	  the visitor's IP address.  Pass geo_providers => [] to ask no web
