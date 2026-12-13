@@ -51,6 +51,9 @@ Readonly my %CONFIG => (
 	tz_provider  => { url => 'http://tz.test/{ip}', field => 'timezone' },
 	tz_json      => '{"timezone":"Europe/London"}',
 	zone         => 'Europe/Paris',
+	junk_codes   => ['??', 'xyz', '', '1', "fr\n", 'EU'],
+	shaped_ips   => ['bad', '999.999.999.999'],	# not addresses, but look like them
+	unshaped_ips => ['not-an-ip', "8.8.8.8\n", '8.8.8.8 '],
 	restorable   => {
 		_slanguage               => 'French',
 		_rlanguage               => 'French',
@@ -128,6 +131,13 @@ BEGIN {
 	package Local::Info;
 	sub new { my ($class, $lang) = @_; return bless { lang => $lang }, $class }
 	sub lang { return $_[0]{lang} }
+
+	# Records every call made to it, and holds nothing
+	package Local::Cache;
+	sub new { return bless { calls => [] }, shift }
+	sub get { push @{$_[0]{calls}}, "get $_[1]"; return }
+	sub set { push @{$_[0]{calls}}, "set $_[1]"; return }
+	sub remove { push @{$_[0]{calls}}, "remove $_[1]"; return }
 
 	package Local::Spy;
 	sub new { return bless { warnings => [] }, shift }
@@ -442,6 +452,65 @@ subtest 'State: LANGUAGE NOT CHECKED -> Trigger: lookup_chain() then %ENV change
 	is($l->language(), 'English', 'the request is read at the first language method');
 };
 
+subtest 'State: LANGUAGE NOT CHECKED -> Trigger: LC_ALL or LC_MESSAGES -> State: MATCHED' => sub {
+	for my $case (
+		['LC_ALL beats LANG', { LC_ALL => 'fr_FR.UTF-8', LANG => 'de_DE' }],
+		['LC_MESSAGES beats LANG', { LC_MESSAGES => 'fr_FR', LANG => 'de_DE' }],
+	) {
+		my ($what, $env) = @{$case};
+		local %ENV = %{$env};
+		my $l = _obj();
+		is($l->language(), 'French', $what);
+		is(_language_state($l), $STATE{matched}, "$what: state");
+	}
+};
+
+subtest 'State: LANGUAGE NOT CHECKED -> Trigger: LC_ALL=C, LANG supported -> State: UNMATCHED' => sub {
+	local %ENV = (LC_ALL => 'C', LANG => 'fr_FR.UTF-8');
+	my $l = _obj();
+	is($l->language(), 'Unknown', 'the first variable set decides');
+	is(_language_state($l), $STATE{unmatched}, 'state');
+
+	# TODO: FSM Discrepancy - the diagram says LANG is read; the code reads
+	# LC_ALL, then LC_MESSAGES, then LANG
+	local $TODO = 'FSM Discrepancy: the diagram does not name LC_ALL or LC_MESSAGES';
+	ok(_diagram() =~ /\bLC_ALL\b/, 'the diagram names the trigger');
+};
+
+subtest 'State: LANGUAGE NOT CHECKED -> Trigger: every tag refused or malformed -> State: UNMATCHED or MATCHED by country' => sub {
+	for my $header ('fr;q=0', 'fr;q=2', 'fr;q=x', 'fr;Q=0.000') {
+		local %ENV = _request(HTTP_ACCEPT_LANGUAGE => $header, GEOIP_COUNTRY_CODE => 'FR');
+		my $l = _obj(dont_use_ip => 1);
+		$l->language();
+		is(_language_state($l), $STATE{unmatched}, "'$header', dont_use_ip");
+
+		$l = _obj();
+		$l->language();
+		is(_language_state($l), $STATE{matched}, "'$header', by country");
+		is(_country_state($l), $STATE{country}, "'$header': Part 2 moved");
+	}
+};
+
+subtest 'State: LANGUAGE NOT CHECKED -> Trigger: hostile header -> State: ignored, country decides' => sub {
+	local %ENV = _request(HTTP_ACCEPT_LANGUAGE => "de\r\nX: y", GEOIP_COUNTRY_CODE => 'FR');
+	my $l = _obj();
+	is($l->language(), 'French', q{the country's language});
+	is($l->requested_language() =~ /[\r\n]/ ? 1 : 0, 0, 'the header is not kept');
+	like(_warned($l), qr/HTTP_ACCEPT_LANGUAGE contains invalid characters/, 'warned');
+};
+
+subtest 'State: MATCHED / UNMATCHED -> Trigger: accessors given arguments -> State: unchanged' => sub {
+	for my $case (['fr', $STATE{matched}, 'French'], ['de', $STATE{unmatched}, 'Unknown']) {
+		my ($header, $state, $answer) = @{$case};
+		local %ENV = (HTTP_ACCEPT_LANGUAGE => $header);
+		my $l = _obj();
+		$l->language();
+		$l->$_('German') for(qw(language name sublanguage language_code_alpha2 requested_language));
+		is($l->language(), $answer, "$state: an argument cannot set the language");
+		is(_language_state($l), $state, "$state: same state");
+	}
+};
+
 # -- Part 2: the country -------------------------------------------------------
 
 subtest 'State: COUNTRY NOT KNOWN -> Trigger: country() with no answer -> State: COUNTRY NOT KNOWN' => sub {
@@ -526,6 +595,50 @@ subtest 'State: COUNTRY KNOWN -> Trigger: any further call -> State: COUNTRY KNO
 	is($web_calls, $calls, 'no source asked again');
 };
 
+subtest 'State: COUNTRY NOT KNOWN -> Trigger: a source gives an invalid code -> State: COUNTRY NOT KNOWN' => sub {
+	for my $code (@{$CONFIG{junk_codes}}) {
+		(my $shown = $code) =~ s/\n/\\n/;
+		for my $env ({}, { GEOIP_COUNTRY_CODE => $code, HTTP_CF_IPCOUNTRY => $code }) {
+			local %ANSWER = (ipcountry => $code);
+			local %ENV = (REMOTE_ADDR => $CONFIG{ip}, %{$env});
+			# 'EU' in a header is a well-formed code: the eu subtest has it
+			next if(($code eq 'EU') && %{$env});
+			my $cache = _cache();
+			my $l = _obj(cache => $cache);
+			is($l->country(), undef, "'$shown': undef");
+			is(_country_state($l), $STATE{no_country}, "'$shown': state");
+			ok(!defined $cache->get("CGI::Lingua:country:$CONFIG{ip}"), "'$shown': not cached");
+			$l->{_cache} = undef;
+		}
+	}
+};
+
+subtest 'State: COUNTRY NOT KNOWN -> Trigger: hostile cache entry -> State: discarded, looked up again' => sub {
+	local %ANSWER = (web => 'fr');
+	local %ENV = (REMOTE_ADDR => $CONFIG{ip});
+	my $cache = _cache();
+	my $key = "CGI::Lingua:country:$CONFIG{ip}";
+	$cache->set($key, '<script>', 'never');
+	my $l = _obj(cache => $cache);
+	is($l->country(), 'fr', 'not COUNTRY KNOWN with the bad value');
+	is($cache->get($key), 'fr', 'the entry is replaced');
+	like(_warned($l), qr/Discarding malformed cache entry/, 'warned');
+};
+
+subtest q{State: COUNTRY KNOWN ('Unknown') -> Trigger: DESTROY then new() -> State: COUNTRY KNOWN ('Unknown')} => sub {
+	local %ANSWER = (web => 'eu');
+	local %ENV = (REMOTE_ADDR => $CONFIG{eu_ip});
+	my $cache = _cache();
+	{ _obj(cache => $cache)->country() }
+
+	my $calls = $web_calls;
+	my $l = _obj(cache => $cache);
+	is(_country_state($l), $STATE{country}, 'restored');
+	is($l->country(), 'Unknown', 'the same answer');
+	is($web_calls, $calls, 'no source asked');
+	is(_warned($l), '', 'the sentinel is not taken for a bad entry');
+};
+
 # -- Part 3: each geo source ---------------------------------------------------
 
 subtest 'State: UNKNOWN -> Trigger: first use, module loads -> State: PRESENT' => sub {
@@ -585,6 +698,31 @@ subtest 'State: UNKNOWN -> Trigger: country cache hit or header -> State: UNKNOW
 	my $l = _obj(cache => $cache);
 	is($l->country(), 'fr', 'from the cache');
 	is_deeply(_sentinels($l), _all($STATE{unknown}), 'no source was used');
+};
+
+subtest 'State: UNKNOWN -> Trigger: an earlier source answers -> State: UNKNOWN (never used)' => sub {
+	local %ANSWER = (ipcountry => 'FR');
+	local %ENV = (REMOTE_ADDR => $CONFIG{ip});
+	my $l = _obj();
+	is($l->country(), 'fr', 'answered by IP::Country');
+	is_deeply(_sentinels($l), {
+		_have_mmdb => $STATE{absent},
+		_have_ipcountry => $STATE{present},
+		_have_geoip => $STATE{unknown},
+		_have_geoipfree => $STATE{unknown},
+	}, 'the later sources are not probed');
+};
+
+subtest 'State: UNKNOWN -> Trigger: one module missing -> State: that source alone ABSENT' => sub {
+	local %ANSWER = ();
+	local %ENV = (REMOTE_ADDR => $CONFIG{ip});
+	local @CGI::Lingua::GEOIP2_MMDB = ($mmdb_file);
+	local @CGI::Lingua::GEOIP_DAT = ($geoip_file);
+	for my $missing (@SENTINELS) {
+		my $l = _obj();
+		_without($MODULE_FILE{$missing}, sub { $l->country() });
+		is_deeply(_sentinels($l), { %{_all($STATE{present})}, $missing => $STATE{absent} }, $missing);
+	}
 };
 
 # -- Part 4: locale() and time_zone() ------------------------------------------
@@ -743,6 +881,22 @@ subtest 'State: time zone cache entry live -> Trigger: 1 hour passes -> State: e
 	Test::Mockingbird::TimeTravel::advance_time(2);
 	_obj(%args)->time_zone();
 	is($tz_calls, $calls + 2, 'after the hour: asked again');
+	Test::Mockingbird::TimeTravel::restore_all();
+};
+
+subtest 'State: time zone KNOWN -> Trigger: the cache TTL passes, inputs change -> State: KNOWN (same value)' => sub {
+	Test::Mockingbird::TimeTravel::freeze_time($CONFIG{start});
+	local %ANSWER = (mmdb => { location => { time_zone => 'Europe/London' } });
+	local %ENV = (REMOTE_ADDR => $CONFIG{ip});
+	local @CGI::Lingua::GEOIP2_MMDB = ($mmdb_file);
+	my $l = _obj(cache => _cache(), timezone_providers => []);
+	is($l->time_zone(), 'Europe/London', 'NOT KNOWN -> KNOWN');
+
+	$ANSWER{mmdb} = { location => { time_zone => 'Europe/Rome' } };
+	$ENV{REMOTE_ADDR} = $CONFIG{other_ip};
+	Test::Mockingbird::TimeTravel::advance_time(365 => 'days');
+	is($l->time_zone(), 'Europe/London', 'KNOWN inside an object never expires');
+	$l->{_cache} = undef;
 	Test::Mockingbird::TimeTravel::restore_all();
 };
 
@@ -988,6 +1142,46 @@ subtest 'State: (none) -> Trigger: new() with private state keys -> State: LANGU
 	local $TODO = 'FSM Discrepancy: new() accepts private state keys';
 	is(_language_state($l), $STATE{not_checked}, 'Part 1 cannot be forced');
 	is(_country_state($l), $STATE{no_country}, 'Part 2 cannot be forced');
+};
+
+subtest 'State: (none) -> Trigger: new() after an UNMATCHED object -> State: ALIVE, UNMATCHED restored' => sub {
+	local %ENV = _request(HTTP_ACCEPT_LANGUAGE => 'de');
+	my $cache = _cache();
+	{ _obj(cache => $cache, dont_use_ip => 1)->language() }
+	my $l = _obj(cache => $cache, dont_use_ip => 1);
+	is(_language_state($l), $STATE{unmatched}, 'restored');
+	ok(!defined $l->{_slanguage_code_alpha2}, 'still no code');
+};
+
+subtest 'State: ALIVE -> Trigger: DESTROY called by hand, twice -> State: ALIVE, entry unchanged' => sub {
+	local %ENV = _request();
+	my $cache = _cache();
+	my $l = _obj(cache => $cache);
+	$l->language();
+	$l->DESTROY();
+	my ($key) = _state_keys($cache);
+	my $entry = $cache->get($key);
+	lives_ok { $l->DESTROY() } 'a second time';
+	is($cache->get($key), $entry, 'the entry is not rewritten');
+	is($l->language(), 'French', 'the object is not damaged');
+};
+
+subtest 'State: ALIVE -> Trigger: REMOTE_ADDR not an address -> State: cache not used' => sub {
+	my $calls = sub {
+		my $ip = shift;
+		local %ENV = (REMOTE_ADDR => $ip, HTTP_ACCEPT_LANGUAGE => 'fr');
+		my $cache = Local::Cache->new();
+		{ _obj(cache => $cache)->language() }
+		# code2language entries are not keyed by the address
+		return [ grep { !/ CGI::Lingua:/ } @{$cache->{calls}} ];
+	};
+
+	is_deeply($calls->($_), [], 'no look-up or save for a malformed address') for(@{$CONFIG{unshaped_ips}});
+
+	# TODO: FSM Discrepancy - only the shape of REMOTE_ADDR is checked before a
+	# cache key is built, so "bad" or "999.999.999.999" are read and saved
+	local $TODO = 'FSM Discrepancy: the cache is used for some invalid addresses';
+	is_deeply($calls->($_), [], "'$_' does not use the cache") for(@{$CONFIG{shaped_ips}});
 };
 
 is_deeply(\@stray, [], 'no unexpected warnings') or diag(join(' | ', @stray));
