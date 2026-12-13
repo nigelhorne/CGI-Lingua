@@ -22,6 +22,7 @@ use warnings;
 use CHI;
 use Readonly;
 use Scalar::Util qw(blessed);
+use JSON::PP ();
 use HTTP::Response ();
 use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;

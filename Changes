@@ -21,6 +21,9 @@ Revision history for CGI-Lingua
 	- The POD of each public method now lists its valid and invalid input
 	  domains, with their limits
 	[ Enhancement ]
+	- A request answered from the cache does less work: the entry is
+	  decoded once, not twice, and by JSON::MaybeXS, now a prerequisite, which
+	  uses an XS library where there is one
 	- New geo_providers argument to new(): choose the web services that
 	  country() asks, including your own
 	- New timeout argument to new()

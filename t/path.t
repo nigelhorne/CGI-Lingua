@@ -520,6 +520,33 @@ CHILD
 	unlike($out, qr/^SET$/m, 'P9: nothing saved');
 };
 
+subtest 'DESTROY: the bytes new() decoded are not decoded again' => sub {
+	local %ENV = (REMOTE_ADDR => $CFG{ip}, HTTP_CF_IPCOUNTRY => 'GB');
+	my $key = CGI::Lingua::_build_cache_key($CFG{ip}, { supported => ['en'] }, 'CGI::Lingua');
+	my $run = sub {
+		my ($change) = @_;
+		my $cache = Path::Cache->new($key => '{"_country":"gb"}');
+		my $l = CGI::Lingua->new(supported => ['en'], cache => $cache);
+		$l->language();
+		$change->($cache) if $change;
+		my $spy = Test::Mockingbird::spy('CGI::Lingua', '_thaw_state');
+		$l->DESTROY();
+		my @calls = $spy->();
+		reset_mocks();
+		delete $l->{_cache};
+		return (scalar(@calls), $cache->{store}{$key});
+	};
+
+	my ($decodes, $entry) = $run->();
+	is($decodes, 0, 'P1: unchanged: not decoded');
+	ok(($entry =~ /_slanguage/) && ($entry =~ /_country/), 'P1: and still added to');
+	($decodes, $entry) = $run->(sub { $_[0]{store}{$key} = 'junk' });
+	is($decodes, 1, 'P2: changed: decoded');
+	like($entry, qr/_slanguage/, 'P2: and replaced');
+	($decodes) = $run->(sub { delete $_[0]{store}{$key} });
+	is($decodes, 1, 'P3: gone');
+};
+
 # ---------------------------------------------------------------------------
 # The accessors and what they derive
 # ---------------------------------------------------------------------------

@@ -15,6 +15,7 @@ use Readonly;
 use Scalar::Util qw(blessed weaken);
 use HTTP::Response ();
 use LWP::UserAgent::Throttled ();	# loaded before it is mocked
+use JSON::PP ();
 use Test::Most;
 use Test::Mockingbird;
 use Test::Returns qw(returns_ok);

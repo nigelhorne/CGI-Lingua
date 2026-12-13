@@ -51,6 +51,7 @@ my $test_requires = {
 	'CHI' => 0,
 	'IPC::System::Simple' => 0,
 	'IPC::Run3' => 0,
+	'JSON::PP' => 2.27,	# tests write and read cache entries with it
 	'File::Temp' => 0,
 	'FindBin' => 0,
 	# Needed so the country.is and ip-api.com code paths are tested at all;
@@ -108,7 +109,7 @@ WriteMakefile(
 		'DBD::SQLite' => 0,	# Locale::Object doesn't declare this prerequisite
 		'HTTP::BrowserDetect' => 0,
 		'I18N::AcceptLanguage' => 0,
-		'JSON::PP' => 2.27,	# cache serialisation
+		'JSON::MaybeXS' => 0,	# cache serialisation
 		'Locale::Codes' => 3.59,	# Silence noisy warn messages in perl 5.28
 		'Locale::Language' => 0,
 		'Locale::Object' => 0.80,	# Fix for RT#131347

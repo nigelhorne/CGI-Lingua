@@ -8,7 +8,7 @@ use Object::Configure 0.25;
 use Params::Get 0.17;	# 0.15 fast-path: unblessed hashref returned directly
 use Readonly;
 use Scalar::Util ();	# fully qualified, so $obj->blessed() is not a method
-use JSON::PP ();
+use JSON::MaybeXS ();	# the fastest JSON library installed
 use Class::Autouse qw{
 	Locale::Language
 	Locale::Object::Country
@@ -981,7 +981,7 @@ sub new
 		my $key = _build_cache_key($request->{'REMOTE_ADDR'}, { supported => $supported }, $class, $info, $request);
 		# No key means REMOTE_ADDR is not a valid address: do not cache
 		if(defined($key) && (my $frozen = _cache_call($params, $cache, 'get', $key))) {
-			# JSON::PP rather than Storable::thaw: Storable can run code via
+			# JSON rather than Storable::thaw: Storable can run code via
 			# STORABLE_thaw hooks in a crafted blob; JSON cannot.  A blob that
 			# is not JSON (e.g. a legacy Storable entry) is quietly rebuilt.
 			if(my $rc = _thaw_state($frozen)) {
@@ -991,6 +991,8 @@ sub new
 					_cache_call($params, $cache, 'remove', $key);
 				} else {
 					$self->{$_} = $rc->{$_} for grep { defined $rc->{$_} } keys %RESTORABLE;
+					# DESTROY need not decode these bytes a second time
+					$self->{_read} = [ $frozen, $rc ];
 
 					# A lang= CGI parameter overrides the browser, so the
 					# cached language choice may be stale: work it out again
@@ -1455,7 +1457,7 @@ sub _thaw_state
 
 	return undef unless defined($frozen);
 	local $@;
-	my $rc = eval { local $SIG{__DIE__}; JSON::PP::decode_json($frozen) };
+	my $rc = eval { local $SIG{__DIE__}; JSON::MaybeXS::decode_json($frozen) };
 	return (ref($rc) eq 'HASH') ? $rc : undef;
 }
 
@@ -1509,8 +1511,18 @@ sub DESTROY {
 	# earlier object may have saved only the country, say, or nothing at all,
 	# and that must not stop the rest from being saved.  What is there wins;
 	# an entry new() would not accept is replaced.
-	my $old = _thaw_state($self->_cache_call($cache, 'get', $key));
-	$old = {} if(!$old || _malformed_fields($old));
+	#
+	# Premise 1: the entry is still read, as it may have changed or gone.
+	# Premise 2: the same bytes decode to the same fields.
+	# Conclusion: what new() decoded and checked can stand for them.
+	my $frozen = $self->_cache_call($cache, 'get', $key);
+	my $old;
+	if($self->{_read} && defined($frozen) && ($frozen eq $self->{_read}[0])) {
+		$old = $self->{_read}[1];
+	} else {
+		$old = _thaw_state($frozen);
+		$old = {} if(!$old || _malformed_fields($old));
+	}
 
 	# Only the fields new() will accept back (see %RESTORABLE): not loggers,
 	# file handles or geo-module objects
@@ -1526,9 +1538,9 @@ sub DESTROY {
 
 	$self->_debug("Storing self in cache as $key");
 
-	# JSON::PP is used instead of Storable so that a compromised cache backend
+	# JSON is used instead of Storable so that a compromised cache backend
 	# cannot deliver a blob that executes code via STORABLE_thaw hooks.
-	$self->_cache_call($cache, 'set', $key, JSON::PP::encode_json(\%state), $CACHE_TTL_LONG);
+	$self->_cache_call($cache, 'set', $key, JSON::MaybeXS::encode_json(\%state), $CACHE_TTL_LONG);
 }
 
 =head2 language
