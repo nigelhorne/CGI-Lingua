@@ -1813,11 +1813,11 @@ subtest '_resolve_sublanguage_match: stale $@ from the caller is not reported' =
 	ok(!(grep { /stale error/ } $spy->messages('warn')), 'stale error not logged');
 };
 
-subtest '_resolve_sublanguage_match: unsupported language returns 0' => sub {
+subtest '_resolve_sublanguage_match: a base code with no name is no match' => sub {
 	local %ENV = ();
 	my $l = CGI::Lingua->new(supported => ['fr']);
 	$l->{logger} = Spy::Logger->new();
-	Test::Mockingbird::mock('CGI::Lingua', '_code2language', sub { 'English' });
+	Test::Mockingbird::mock('CGI::Lingua', '_code2language', sub { undef });
 	is($l->_resolve_sublanguage_match('en-gb', 'en', 'gb', 'en-gb'), 0, 'returns 0');
 	ok(!defined($l->{_sublanguage}), 'no sublanguage');
 	ok(!defined($l->{_sublanguage_code_alpha2}), 'no variety code');

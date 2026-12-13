@@ -53,6 +53,16 @@ Revision history for CGI-Lingua
 	  for the country) saved an entry to the cache that stopped later objects
 	  for the same visitor from saving the rest for a month.  Later objects
 	  now add what the entry does not have
+	- A copy made with $object->new() checks its supported list as new()
+	  does; a string such as 'en' made language() die
+	- With en-uk in the supported list, the cache was written under one key
+	  and read under another, so it never hit
+	- A supported entry whose base code names no language, such as qq-gb,
+	  made language() return undef with warnings, not 'Unknown'
+	- A supported entry with a script, such as sr-Latn-RS, made language()
+	  return undef when matched; it now names the language
+	- The debug message listing the supported languages gave their number
+	- A country code from a local database ending in a newline is discarded
 	[ Tests ]
 	- New t/domain.t: partitions and boundary values of every input
 	- New t/transition.t: the transitions in the STATE DIAGRAM

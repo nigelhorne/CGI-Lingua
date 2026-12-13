@@ -421,13 +421,9 @@ subtest '_resolve_sublanguage_match path A: en-us → sublanguage set (711,718,7
 	like($l->requested_language(), qr/United States/, 'en-us: requested includes sublanguage (COND_INV_718)');
 };
 
-subtest '_resolve_sublanguage_match: accepts falsy returns 0, rlanguage set to code2language (BOOL_NEGATE_741_2)' => sub {
-	# To get $accepts = undef: use a header that I18N::AcceptLanguage can't match
-	# and the pair scanner finds nothing. In _resolve_sublanguage_match, $accepts = undef →
-	# `return 0 unless $accepts` fires at line 741.
-	# Mutant (negate): returns 1 → _find_language stops, leaving _slanguage unset.
-	# Observable: with a header 'zz-xx' against supported=['en'], _resolve_sublanguage_match
-	# is called; $accepts = undef (no match); returns 0; _find_language continues.
+subtest '_find_language: an unsupported xx-yy header is Unknown (BOOL_NEGATE_741_2)' => sub {
+	# Nothing matches 'zz-xx' against supported=['en'], so no xx-yy entry is
+	# resolved and _find_language continues to 'Unknown'.
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zz-xx');
 	delete local $ENV{REMOTE_ADDR};
 	my $l = _obj([$LANG_EN]);
