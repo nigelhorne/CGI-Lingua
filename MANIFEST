@@ -50,6 +50,7 @@ t/links.t
 t/locale.t
 t/locales.t
 t/logic.t
+t/path.t
 t/logger.t
 t/manifest.t
 t/metrics.t

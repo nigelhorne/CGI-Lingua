@@ -854,6 +854,9 @@ sub new
 			}
 			Carp::croak(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
 		}
+		# get_params() croaks or returns a hash reference, so the block
+		# above always runs, and always croaks
+		# TODO: Unreachable code detected during path analysis. Investigate for removal.
 		$class = __PACKAGE__;
 	} elsif(ref($class)) {
 		# Clone: overlay new params onto existing object state
@@ -1913,13 +1916,16 @@ No arguments. The domain is that of the request: see L</language>.
 =cut
 
 # Major premise: The answer is always a string.
-# Minor premise: _find_language() may leave the field undef.
+# Minor premise: _find_language() sets 'Unknown' before anything else.
 # Impossible: undef.
 sub requested_language {
 	my $self = $_[0];
 
 	$self->_find_language() unless $self->{_rlanguage};
 	# _find_language() can leave it undef; the API promises a string
+	# (It now sets 'Unknown' before anything else, and every later
+	# assignment is a defined string)
+	# TODO: Unreachable code detected during path analysis. Investigate for removal.
 	$self->{_rlanguage} //= $UNKNOWN;
 	return $self->{_rlanguage};
 }
@@ -2601,6 +2607,8 @@ sub _resolve_sublanguage_match
 			# Splitting on = gives the country name as the first field.
 			($language_name) = split(/=/, $from_cache);
 			# A poisoned entry such as "=en" has an empty name; treat it as a miss
+			# ($NAME_CODE_RE has already refused one, so there is none here)
+			# TODO: Unreachable code detected during path analysis. Investigate for removal.
 			undef $language_name unless defined($language_name) && length($language_name);
 		} elsif($_locale_object_db_ok // 1) {
 			# Locale::Object's SQLite database is absent on some Windows

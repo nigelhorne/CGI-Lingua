@@ -69,6 +69,7 @@ Revision history for CGI-Lingua
 	- New t/domain.t: partitions and boundary values of every input
 	- New t/transition.t: the transitions in the STATE DIAGRAM
 	- New t/logic.t: the invariants and conditions, case by case
+	- New t/path.t: every path through every routine
 
 0.88	Sun Nov  8 10:34:04 AM EST 2026
 	[ Incompatible changes ]
