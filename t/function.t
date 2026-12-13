@@ -1890,17 +1890,16 @@ subtest '_find_language_from_ip: no country and no LANG changes nothing' => sub 
 	_reset_mocks();
 };
 
-subtest '_find_language_from_ip: unsupported official language is reported readably' => sub {
-	# The warning used to print "ARRAY(0x...)" instead of the language list
+subtest '_find_language_from_ip: an unsupported official language changes nothing' => sub {
 	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
 	my ($l, $spy) = _spied_obj();
 	Test::Mockingbird::mock('CGI::Lingua', 'country', sub { 'de' });
 	Test::Mockingbird::mock('CGI::Lingua', '_code2country', sub { _country_speaking('German', 'de') });
+	$l->{_slanguage} = 'Unknown';	# as _find_language() leaves it
 	$l->_find_language_from_ip(undef);
-	ok(!$l->{_slanguage}, 'no language chosen');
-	my ($msg) = $spy->messages('warn');
-	like($msg, qr/closest language for German in en, fr$/, 'supported list is printed');
-	unlike($msg // '', qr/ARRAY\(0x/, 'no stringified array ref');
+	is($l->{_slanguage}, 'Unknown', 'no language chosen');
+	ok(!defined($l->{_slanguage_code_alpha2}), 'no code chosen');
+	is_deeply([ $spy->messages('warn') ], [], 'no warning');
 	_reset_mocks();
 };
 
@@ -2458,12 +2457,12 @@ subtest '_canonical_tag and lookup_chain: spellings and hostile ranges' => sub {
 	is($canonical->('de-CH-x-PHONEBK'), 'de-CH-x-phonebk', 'private use stays lower case');
 
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zh-Hant-CN-x-private1-private2');
-	is_deeply([ _basic_obj()->lookup_chain() ], [
+	is_deeply(_basic_obj()->lookup_chain(), [
 		'zh-Hant-CN-x-private1-private2', 'zh-Hant-CN-x-private1', 'zh-Hant-CN', 'zh-Hant', 'zh'
 	], 'the RFC 4647 example');
 
 	$ENV{HTTP_ACCEPT_LANGUAGE} = '*, ..=1, -, en-, a.b, fr;q=2, de;q=0.5, DE, it';
-	is_deeply([ _basic_obj()->lookup_chain() ], [ 'de', 'it' ], 'junk is skipped, q orders, no repeats');
+	is_deeply(_basic_obj()->lookup_chain(), [ 'de', 'it' ], 'junk is skipped, q orders, no repeats');
 };
 
 subtest 'language_headers: an existing Vary value' => sub {
@@ -2476,10 +2475,10 @@ subtest 'language_headers: an existing Vary value' => sub {
 		[ 'Cookie ,Accept-Encoding', 'Cookie, Accept-Encoding, Accept-Language' ],
 		[ '*', '*' ],
 	) {
-		my %headers = $l->language_headers(vary => $case->[0]);
+		my %headers = @{$l->language_headers(vary => $case->[0])};
 		is($headers{'Vary'}, $case->[1], $case->[0] // 'undef');
 	}
-	my %headers = $l->language_headers(content_language => 'zh-Hant, en');
+	my %headers = @{$l->language_headers(content_language => 'zh-Hant, en')};
 	is($headers{'Content-Language'}, 'zh-Hant, en', 'the caller names what it sends');
 };
 

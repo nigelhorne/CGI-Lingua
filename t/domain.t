@@ -500,7 +500,7 @@ subtest 'lookup: header tags and default' => sub {
 		local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-GB, fr;q=0, *, english-language-please;q=0.5');
 		my ($l) = _lingua(supported => ['fr', 'en']);
 		is($l->lookup(), 'en', 'truncated to a supported entry');
-		ok(!(grep { /^fr\b|\*/i } $l->lookup_chain()), 'refused and wildcard tags are left out');
+		ok(!(grep { /^fr\b|\*/i } @{$l->lookup_chain()}), 'refused and wildcard tags are left out');
 	}
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'ja');
 	my ($l) = _lingua();
@@ -516,19 +516,19 @@ subtest 'language_headers: content_language domain' => sub {
 
 	for my $good ('a', $part, "en-$part", 'en-GB', 'en, fr') {
 		my ($l, $log) = _lingua();
-		my %h = $l->language_headers(content_language => $good);
+		my %h = @{$l->language_headers(content_language => $good)};
 		is($h{'Content-Language'}, $good, 'accepted: ' . _show($good));
 		is_deeply([ _warnings_in($log) ], [], 'no warning');
 	}
 	for my $bad ('', "${part}a", "en-${part}a", 'en_GB', 'en,', "en\r\nSet-Cookie: x", ['en'],
 	    @TEXT{qw(umlaut emoji zalgo rtl_override)}) {
 		my ($l, $log) = _lingua();
-		my %h = $l->language_headers(content_language => $bad);
+		my %h = @{$l->language_headers(content_language => $bad)};
 		ok(!exists($h{'Content-Language'}), 'rejected: ' . _show($bad));
 		ok(_warned($log, qr/^language_headers: ignoring an invalid content_language$/), 'warned');
 	}
 	my ($l) = _lingua();
-	my %h = $l->language_headers(content_language => undef);
+	my %h = @{$l->language_headers(content_language => undef)};
 	is($h{'Content-Language'}, 'en', 'undef means the negotiated language');
 };
 
@@ -539,13 +539,13 @@ subtest 'language_headers: vary domain' => sub {
 	for my $case (['', 'Accept-Language'], ['*', '*'], ['Cookie', 'Cookie, Accept-Language'],
 	    ['accept-language', 'accept-language'], ['a' x $max, ('a' x $max) . ', Accept-Language']) {
 		my ($l, $log) = _lingua();
-		my %h = $l->language_headers(vary => $case->[0]);
+		my %h = @{$l->language_headers(vary => $case->[0])};
 		is($h{Vary}, $case->[1], 'accepted: ' . _show($case->[0]));
 		is_deeply([ _warnings_in($log) ], [], 'no warning');
 	}
 	for my $bad ('a' x ($max + 1), "Cookie\r\nX: y", 'a;b', {}, @TEXT{qw(umlaut emoji zalgo rtl_override)}) {
 		my ($l, $log) = _lingua();
-		my %h = $l->language_headers(vary => $bad);
+		my %h = @{$l->language_headers(vary => $bad)};
 		is($h{Vary}, 'Accept-Language', 'rejected: ' . _show($bad));
 		ok(_warned($log, qr/^language_headers: ignoring an invalid vary value$/), 'warned');
 	}

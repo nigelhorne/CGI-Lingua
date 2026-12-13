@@ -1344,6 +1344,13 @@ subtest 'ledger time_zone: no LWP::UserAgent::Throttled' => sub {
 };
 
 subtest 'ledger time_zone: the request limit is reached' => sub {
+	# The limit is only met by asking, and time_zone() asks nothing when it
+	# could not read the answer
+	my $key = 'time_zone: warn "... rate limit reached; not asking it for N seconds"';
+	unless($HAS_JSONP) {
+		_cannot_reach($key, 'JSON::Parse not installed');
+		plan(skip_all => $SKIPPED{$key});
+	}
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 	local %CGI::Lingua::BACKOFF_UNTIL;
 	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
@@ -1352,7 +1359,7 @@ subtest 'ledger time_zone: the request limit is reached' => sub {
 	$l->{_have_geoip} = 0;
 	ok(!defined($l->time_zone()), 'undef');
 	ok($spy->logged('warn', qr/^ip-api\.com rate limit reached; not asking it for 45 seconds$/), 'exact warning');
-	_hit('time_zone: warn "... rate limit reached; not asking it for N seconds"');
+	_hit($key);
 	_unmock_all();
 };
 
@@ -1399,7 +1406,7 @@ subtest 'ledger new: time_zone() arguments that cannot be used' => sub {
 subtest 'ledger lookup: RFC 4647 fallback chains' => sub {
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zh-hant-tw, fr-CA;q=0.8, fr;q=0, *;q=0.1');
 	my $l = CGI::Lingua->new(supported => ['en', 'zh_Hant']);
-	is_deeply([ $l->lookup_chain() ], [ 'zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA' ], 'truncated; q=0 and * left out');
+	is_deeply($l->lookup_chain(), [ 'zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA' ], 'truncated; q=0 and * left out');
 	_hit('lookup_chain: returns tags, best first');
 	is($l->lookup('en'), 'zh_Hant', 'spelt as in the supported list');
 	_hit('lookup: returns the supported entry');
@@ -1412,7 +1419,7 @@ subtest 'ledger lookup: RFC 4647 fallback chains' => sub {
 	_hit('lookup: returns the default');
 
 	delete $ENV{HTTP_ACCEPT_LANGUAGE};
-	is_deeply([ CGI::Lingua->new(supported => ['en'])->lookup_chain() ], [], 'no preference');
+	is_deeply(CGI::Lingua->new(supported => ['en'])->lookup_chain(), [], 'no preference');
 	_hit('lookup_chain: returns an empty list');
 };
 
@@ -1421,11 +1428,11 @@ subtest 'ledger language_headers: the response headers' => sub {
 	my $l = CGI::Lingua->new(supported => ['en-gb'], dont_use_ip => 1);
 	is($l->content_language(), 'en-GB', 'tag');
 	_hit('content_language: returns a tag');
-	is_deeply([ $l->language_headers() ], [ 'Content-Language' => 'en-GB', 'Vary' => 'Accept-Language' ], 'headers');
+	is_deeply($l->language_headers(), [ 'Content-Language' => 'en-GB', 'Vary' => 'Accept-Language' ], 'headers');
 	_hit('language_headers: returns Content-Language and Vary');
 
 	my ($bad, $spy) = _spied(['en-gb']);
-	is_deeply([ $bad->language_headers(vary => "Cookie\r\nX-Evil: 1", content_language => "fr\nX-Evil: 1") ],
+	is_deeply($bad->language_headers(vary => "Cookie\r\nX-Evil: 1", content_language => "fr\nX-Evil: 1"),
 		[ 'Vary' => 'Accept-Language' ], 'hostile values do not reach a header');
 	for my $what ('vary value', 'content_language') {
 		ok($spy->logged('warn', qr/^language_headers: ignoring an invalid $what$/), 'exact warning');
@@ -1437,7 +1444,7 @@ subtest 'ledger language_headers: the response headers' => sub {
 	$l = CGI::Lingua->new(supported => ['en'], dont_use_ip => 1);
 	ok(!defined($l->content_language()), 'nothing to name');
 	_hit('content_language: returns undef');
-	is_deeply([ $l->language_headers(vary => 'Cookie') ], [ 'Vary' => 'Cookie, Accept-Language' ], 'Vary only');
+	is_deeply($l->language_headers(vary => 'Cookie'), [ 'Vary' => 'Cookie, Accept-Language' ], 'Vary only');
 };
 
 # -- script() ------------------------------------------------------------------
@@ -1700,14 +1707,16 @@ subtest 'ledger cache failures: new() and country() warn and carry on' => sub {
 		# method when CHI composed the class, so stub it on that class
 		my $class = $driver_sub eq 'remove' ? ref($cache) : 'CHI::Driver::Memory';
 		local *{"${class}::$driver_sub"} = $stub;
-		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
+		local %ENV = (REMOTE_ADDR => $IP{PUBLIC}, HTTP_ACCEPT_LANGUAGE => 'en');
 		my ($l, $spy) = _spied(['en'], cache => $cache);
 		_mock_get(_web_json('GB'));
 		_web_only($l);
 		my $cc;
 		lives_ok { $cc = $l->country() } "$method failure: country() lives";
-		# DESTROY always writes to the cache, so "set" fails even when no geo
-		# source (and so no country() write) is available on this host
+		# DESTROY writes only when it has an answer to save.  Negotiating the
+		# language gives it one, so "set" fails even on a host with no geo
+		# source (and so no country() write)
+		$l->language();
 		lives_ok { undef $l } "$method failure: DESTROY lives";
 		ok($spy->logged('warn', qr/^Cache \Q$method\E failed: /), "$method failure: exact warning")
 			or diag(explain($spy->{calls}));

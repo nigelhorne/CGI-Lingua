@@ -488,7 +488,7 @@ sub app {
     my $env = shift;
     my $l = CGI::Lingua->from_env($env, supported => ['en', 'fr']);
     return [ 200,
-        [ 'Content-Type' => 'text/plain', $l->language_headers() ],
+        [ 'Content-Type' => 'text/plain', @{$l->language_headers()} ],
         [ $l->language() ] ];
 }
 ```
@@ -868,7 +868,8 @@ print $l->requested_language();   # "German"
 
 ### Lookup\_Chain
 
-Returns the language tags to try for this visitor, best first, following the
+Returns a reference to an array of the language tags to try for this visitor,
+best first, following the
 "lookup" scheme of RFC 4647 (section 3.4).
 
 The visitor's choices are taken from the same place as for ["language"](#language):
@@ -878,7 +879,7 @@ ever shorter forms of itself. For
 `Accept-Language: zh-Hant-TW, fr-CA;q=0.8` the answer is
 
 ```
-('zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr')
+['zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr']
 ```
 
 Tags are given their usual spelling (`zh-Hant-TW`), `_` becomes `-`, and
@@ -886,7 +887,7 @@ Tags are given their usual spelling (`zh-Hant-TW`), `_` becomes `-`, and
 anything that is not a language tag. Each tag holds only letters, digits and
 `-`, so it is safe to use in a file name.
 
-The list is empty when the visitor expresses no preference. The visitor's IP
+The array is empty when the visitor expresses no preference. The visitor's IP
 address is not used.
 
 #### Api Specification
@@ -901,14 +902,14 @@ address is not used.
 
 ```perl
 {
-    type => 'arrayref',     # returned as a list
+    type => 'arrayref',
 }
 ```
 
 #### Example
 
 ```perl
-for my $tag ($l->lookup_chain()) {
+for my $tag (@{$l->lookup_chain()}) {
     if(-r "messages/$tag.json") {
         load("messages/$tag.json");
         last;
@@ -991,11 +992,11 @@ print qq{<html lang="$tag">\n};
 
 ### Language\_Headers
 
-Returns the HTTP headers that describe the choice of language, as a list of
-names and values:
+Returns the HTTP headers that describe the choice of language, as a reference
+to an array of names and values, the form PSGI uses:
 
 ```perl
-('Content-Language' => 'en-GB', 'Vary' => 'Accept-Language')
+['Content-Language' => 'en-GB', 'Vary' => 'Accept-Language']
 ```
 
 `Vary` tells caches that the page depends on the `Accept-Language` header of
@@ -1033,18 +1034,18 @@ the page (for example send `Cache-Control: private`).
 
 ```perl
 {
-    type => 'arrayref',     # returned as a list
+    type => 'arrayref',
 }
 ```
 
 #### Example
 
 ```perl
-my %headers = $l->language_headers(vary => 'Cookie');
+my %headers = @{$l->language_headers(vary => 'Cookie')};
 print "$_: $headers{$_}\r\n" for sort keys %headers;
 
 # Name the language found by lookup()
-my @headers = $l->language_headers(content_language => $l->lookup('en'));
+my $headers = $l->language_headers(content_language => $l->lookup('en'));
 ```
 
 #### Messages

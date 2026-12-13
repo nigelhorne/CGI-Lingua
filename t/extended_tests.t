@@ -339,32 +339,23 @@ subtest '_find_language_from_ip: fast path when no Accept-Language and language_
 	ok(defined $lang, 'Fast path does not crash');
 };
 
-subtest '_find_language_from_ip: _get_closest fails → warning emitted' => sub {
+subtest '_find_language_from_ip: unsupported official language → Unknown' => sub {
 	# If _get_closest cannot match the IP language against the supported list,
-	# a "Couldn't determine closest language" warning is emitted.
+	# the answer stays 'Unknown'.
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 	delete local $ENV{HTTP_ACCEPT_LANGUAGE};
 
 	# Support only Japanese; US IP returns English via Locale::Object.
-	# _get_closest('en', 'en') will not find 'en' in ['ja'] → warning.
-	my @warnings;
+	# _get_closest('en', 'en') will not find 'en' in ['ja'] → 'Unknown'.
 	my $l = _obj(['ja']);
 	_inject_ipcountry($l, 'US');
-	Test::Mockingbird::mock('CGI::Lingua', '_warn',
-		sub { push @warnings, $_[1] });
 
 	my $lang = $l->language();
 
 	{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 	_block_network();
 
-	diag("warnings: " . join(', ', map { ref $_ ? $_->{warning} : $_ } @warnings))
-		if $ENV{TEST_VERBOSE};
-	ok(
-		$lang eq 'Unknown' ||
-		(grep { ref($_) ? $_->{warning} =~ /closest/i : /closest/i } @warnings),
-		'No matching language in supported list causes Unknown or closest warning'
-	);
+	is($lang, 'Unknown', 'No matching language in supported list');
 };
 
 subtest '_find_language_from_ip: cache write after successful resolution' => sub {

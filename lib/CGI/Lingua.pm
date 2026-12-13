@@ -832,6 +832,12 @@ It warns, and carries on, with:
 
 =cut
 
+# Major premise: An object always holds a checked list of supported
+#	languages.
+# Minor premise: Arguments from the caller, a config file or the
+#	environment; a class or an object.
+# Impossible: An object with no list, a logger without warn/info/error, an
+#	info object that cannot be asked for lang().
 sub new
 {
 	my $class = shift;
@@ -999,7 +1005,7 @@ those of L</new>.
         my $env = shift;
         my $l = CGI::Lingua->from_env($env, supported => ['en', 'fr']);
         return [ 200,
-            [ 'Content-Type' => 'text/plain', $l->language_headers() ],
+            [ 'Content-Type' => 'text/plain', @{$l->language_headers()} ],
             [ $l->language() ] ];
     }
 
@@ -1061,6 +1067,10 @@ C<from_env()> dies with the messages of L</new>, and:
 
 =cut
 
+# Major premise: Only @REQUEST_KEYS describe a request.
+# Minor premise: Any hash, which may hold references or other keys.
+# Impossible: A reference as a request value; an answer carried over from
+#	another object.
 sub from_env
 {
 	my ($class, $env, @args) = @_;
@@ -1080,6 +1090,9 @@ sub from_env
 # -- _env ------------------------------------------------------------------
 # Purpose:      The request this object is about: from_env()'s copy, else %ENV
 #               as it is now.  Never read a request variable from %ENV directly.
+# Major premise: A request has one source of variables.
+# Minor premise: from_env() stored a copy, or it did not.
+# Impossible: A mixture of the copy and %ENV.
 sub _env
 {
 	my $self = shift;
@@ -1091,6 +1104,9 @@ sub _env
 # Purpose:      Warn where there may be no object yet to warn through.
 # Entry:        $logger -- anything; used only if it is an object with warn()
 #               $msg -- the message
+# Major premise: A warning is never lost.
+# Minor premise: The logger may be missing or not yet an object.
+# Impossible: Neither the logger nor carp being told.
 sub _notify
 {
 	my ($logger, $msg) = @_;
@@ -1159,6 +1175,10 @@ sub _check_supported
 # Exit:         Arrayref of { name, url, field, throttle }, possibly empty.
 # Side Effects: Croaks for another kind of value; warns about and drops an
 #               entry it cannot use, so a mistake never adds a look-up.
+# Major premise: Only known or well formed providers are ever asked.
+# Minor premise: undef, a name, or an array of names and hashes.
+# Impossible: A URL that is not http(s) with {ip} after the host; a key
+#	printed in a warning.
 sub _check_providers
 {
 	my ($arg, $wanted, $builtins, $default, $logger) = @_;
@@ -1191,6 +1211,9 @@ sub _check_providers
 	return \@providers;
 }
 
+# Major premise: The two provider lists obey the same rules.
+# Minor premise: They differ only in the known names and the default.
+# Impossible: One list accepting what the other rejects for its form.
 sub _check_geo_providers
 {
 	my ($wanted, $logger) = @_;
@@ -1198,6 +1221,9 @@ sub _check_geo_providers
 	return _check_providers('geo_providers', $wanted, \%GEO_PROVIDERS, \@DEFAULT_GEO_PROVIDERS, $logger);
 }
 
+# Major premise: The two provider lists obey the same rules.
+# Minor premise: They differ only in the known names and the default.
+# Impossible: One list accepting what the other rejects for its form.
 sub _check_timezone_providers
 {
 	my ($wanted, $logger) = @_;
@@ -1207,6 +1233,9 @@ sub _check_timezone_providers
 
 # Croak rather than ignore a bad key: ignoring it would send the visitor's
 # address over plain HTTP when the caller asked for HTTPS
+# Major premise: A caller who gives a key has asked for HTTPS.
+# Minor premise: No key, "", a good key or a bad one.
+# Impossible: Silently falling back to plain HTTP because the key is bad.
 sub _check_ip_api_key
 {
 	my $key = shift;
@@ -1224,6 +1253,9 @@ sub _check_ip_api_key
 # Exit:         A positive number.
 # Side Effects: Warns about any other value and gives the default: a typo in a
 #               config file must not take down the request.
+# Major premise: Every web request has a positive time limit.
+# Minor premise: undef, a number, or a typo from a config file.
+# Impossible: A zero, negative or missing timeout; a die.
 sub _check_timeout
 {
 	my ($value, $logger) = @_;
@@ -1245,6 +1277,9 @@ sub _check_timeout
 #               $info   -- optional CGI::Info object
 #               $env    -- the request's variables, default %ENV
 # Exit:         A plain string key of the form "ip/lang/lang1/lang2/..."
+# Major premise: A key holds only checked values.
+# Minor premise: The address, language and list all come from outside.
+# Impossible: A key without a valid address; CR or LF in a key.
 sub _build_cache_key
 {
 	my ($addr, $params, $class, $info, $env) = @_;
@@ -1282,6 +1317,10 @@ sub _build_cache_key
 # Entry:        $raw -- any scalar.
 # Exit:         The address, or undef.  \z, not $, so "1.2.3.4\n" is refused.
 # Notes:        Shape only: country() then range-checks with is_ipv4/is_ipv6.
+# Major premise: REMOTE_ADDR is checked in this one place.
+# Minor premise: Any scalar.
+# Impossible: An answer holding anything but the shape of an address,
+#	including a trailing newline.
 sub _untaint_ip
 {
 	my $raw = shift;
@@ -1300,6 +1339,9 @@ sub _untaint_ip
 #               @args   -- passed to the method unchanged.
 # Exit:         The method's scalar result, or undef if it died.
 # Side Effects: Warns "Cache <method> failed: <error>" on failure.
+# Major premise: The cache only saves time.
+# Minor premise: A backend may die.
+# Impossible: A cache failure reaching the caller, or changing its $@.
 sub _cache_call
 {
 	my ($self, $cache, $method, @args) = @_;
@@ -1326,6 +1368,9 @@ sub _cache_call
 #               $self -- optional object to warn through when the value is bad.
 # Exit:         The validated, untainted lang value, or undef if there is none,
 #               the call died, or the value is not a plausible language list.
+# Major premise: lang= is as hostile as any header.
+# Minor premise: No object, a dying one, or any value.
+# Impossible: An answer that does not match $ACCEPT_LANG_RE.
 sub _info_lang
 {
 	my ($info, $self) = @_;
@@ -1353,6 +1398,9 @@ sub _info_lang
 # Side Effects: A malformed value is removed and "Discarding malformed cache
 #               entry for <key>" is warned (the value itself is not logged:
 #               it is attacker-controlled).
+# Major premise: The cache is writable by others.
+# Minor premise: A miss, a good value or a poisoned one.
+# Impossible: A value that does not match $re being returned or kept.
 sub _cache_get_valid
 {
 	my ($self, $key, $re) = @_;
@@ -1369,6 +1417,9 @@ sub _cache_get_valid
 # Purpose:      Decode an object's cache entry, as saved by DESTROY.
 # Entry:        $frozen -- whatever the cache returned.
 # Exit:         A hashref, or undef if it is not a JSON object.
+# Major premise: Reading a cache entry never runs code.
+# Minor premise: Any scalar.
+# Impossible: Anything but a hash reference or undef.
 sub _thaw_state
 {
 	my $frozen = shift;
@@ -1384,6 +1435,9 @@ sub _thaw_state
 #               shape CGI::Lingua stores.
 # Entry:        $state -- hashref from _thaw_state().
 # Exit:         The names, or the empty list if the entry may be used.
+# Major premise: Each restorable field has one shape.
+# Minor premise: A decoded entry from outside.
+# Impossible: A field outside %RESTORABLE being judged, or restored.
 sub _malformed_fields
 {
 	my $state = shift;
@@ -1394,6 +1448,10 @@ sub _malformed_fields
 }
 
 # Some of the information takes a long time to work out, so cache what we can
+# Major premise: A cache entry only ever gains answers.
+# Minor premise: The object knows some, all or none of them.
+# Impossible: A write with nothing new; a mixture of two negotiations; a
+#	change to the caller's $@.
 sub DESTROY {
 	# Destructors run at arbitrary points, e.g. while the caller is examining $@
 	local ($@, $!);
@@ -1515,6 +1573,9 @@ It also warns when it changes the deprecated tag C<en-uk> into C<en-gb>:
 
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub language {
 	my $self = $_[0];
 
@@ -1545,6 +1606,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: An alias gives its method's answer.
+# Minor premise: It is called with the same object.
+# Impossible: An answer that differs from that method's.
 sub preferred_language
 {
 	my $self = shift;
@@ -1575,6 +1639,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: An alias gives its method's answer.
+# Minor premise: It is called with the same object.
+# Impossible: An answer that differs from that method's.
 sub name {
 	my $self = $_[0];
 	return $self->language();
@@ -1614,6 +1681,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub sublanguage {
 	my $self = $_[0];
 
@@ -1658,6 +1728,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub language_code_alpha2 {
 	my $self = $_[0];
 
@@ -1692,6 +1765,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: An alias gives its method's answer.
+# Minor premise: It is called with the same object.
+# Impossible: An answer that differs from that method's.
 sub code_alpha2 {
 	my $self = $_[0];
 	return $self->language_code_alpha2();
@@ -1731,6 +1807,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub sublanguage_code_alpha2 {
 	my $self = $_[0];
 
@@ -1778,6 +1857,10 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: Any kind of region has one accessor.
+# Minor premise: _sublanguage_code is set, or only the two letter field (an
+#	old cache entry).
+# Impossible: Two different regions from one negotiation.
 sub sublanguage_code {
 	my $self = $_[0];
 
@@ -1829,6 +1912,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: The answer is always a string.
+# Minor premise: _find_language() may leave the field undef.
+# Impossible: undef.
 sub requested_language {
 	my $self = $_[0];
 
@@ -1840,8 +1926,8 @@ sub requested_language {
 
 =head2 lookup_chain
 
-Returns the language tags to try for this visitor, best first, following the
-"lookup" scheme of RFC 4647 (section 3.4).
+Returns a reference to an array of the language tags to try for this visitor,
+best first, following the "lookup" scheme of RFC 4647 (section 3.4).
 
 The visitor's choices are taken from the same place as for L</language>:
 the C<lang> parameter, then C<Accept-Language>, then the locale when run on
@@ -1849,14 +1935,14 @@ the command line. Each choice, in the order of its C<q> value, is followed by
 ever shorter forms of itself. For
 C<Accept-Language: zh-Hant-TW, fr-CA;q=0.8> the answer is
 
-    ('zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr')
+    ['zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr']
 
 Tags are given their usual spelling (C<zh-Hant-TW>), C<_> becomes C<->, and
 C<en-uk> becomes C<en-GB>. A tag given C<q=0> is left out, as are C<*> and
 anything that is not a language tag. Each tag holds only letters, digits and
 C<->, so it is safe to use in a file name.
 
-The list is empty when the visitor expresses no preference. The visitor's IP
+The array is empty when the visitor expresses no preference. The visitor's IP
 address is not used.
 
 =head3 API SPECIFICATION
@@ -1868,7 +1954,7 @@ address is not used.
 =head4 Output
 
     {
-        type => 'arrayref',	# returned as a list
+        type => 'arrayref',
     }
 
 =head4 Domains
@@ -1877,7 +1963,7 @@ No arguments. The domain is that of the request: see L</language>.
 
 =head3 EXAMPLE
 
-    for my $tag ($l->lookup_chain()) {
+    for my $tag (@{$l->lookup_chain()}) {
         if(-r "messages/$tag.json") {
             load("messages/$tag.json");
             last;
@@ -1886,13 +1972,17 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: A tag refused with q=0 is never offered.
+# Minor premise: Truncating another tag could produce it again.
+# Impossible: A repeated, refused or unsafe tag; the IP address having a
+#	say.
 sub lookup_chain
 {
 	my $self = shift;
 	local ($@, $!);
 
 	my $wanted = $self->_what_language();
-	return () unless(defined($wanted));
+	return [] unless(defined($wanted));
 
 	# Tags refused with q=0 must not come back as the short form of another
 	my %refused;
@@ -1904,7 +1994,7 @@ sub lookup_chain
 	}
 
 	$wanted = _acceptable_tags($wanted);
-	return () unless(defined($wanted));
+	return [] unless(defined($wanted));
 
 	my (@chain, %seen);
 	for my $token (@{$self->_sorted_tokens($wanted)}) {
@@ -1919,7 +2009,7 @@ sub lookup_chain
 			pop @subtags while(@subtags && (length($subtags[-1]) == 1));
 		}
 	}
-	return @chain;
+	return \@chain;
 }
 
 =head2 lookup($default)
@@ -1967,6 +2057,9 @@ L</language>, it works with tags such as C<zh-Hant> and C<es-419>.
 
 =cut
 
+# Major premise: _supported is an array of tags (see _check_supported).
+# Minor premise: The chain may be empty.
+# Impossible: An answer that is neither in the list nor the default.
 sub lookup
 {
 	my ($self, $default) = @_;
@@ -1977,7 +2070,7 @@ sub lookup
 		$supported{$key} //= $entry;
 	}
 
-	for my $tag ($self->lookup_chain()) {
+	for my $tag (@{$self->lookup_chain()}) {
 		return $supported{lc($tag)} if(exists($supported{lc($tag)}));
 	}
 	return $default;
@@ -2015,6 +2108,9 @@ No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
+# Major premise: A region means nothing without a language.
+# Minor premise: The code and the region are each known or not.
+# Impossible: A tag that starts with a hyphen or a region alone.
 sub content_language
 {
 	my $self = shift;
@@ -2027,10 +2123,10 @@ sub content_language
 
 =head2 language_headers
 
-Returns the HTTP headers that describe the choice of language, as a list of
-names and values:
+Returns the HTTP headers that describe the choice of language, as a reference
+to an array of names and values, the form PSGI uses:
 
-    ('Content-Language' => 'en-GB', 'Vary' => 'Accept-Language')
+    ['Content-Language' => 'en-GB', 'Vary' => 'Accept-Language']
 
 C<Vary> tells caches that the page depends on the C<Accept-Language> header of
 the request, so it is always returned. C<Content-Language> is left out when
@@ -2068,7 +2164,7 @@ the page (for example send C<Cache-Control: private>).
 =head4 Output
 
     {
-        type => 'arrayref',	# returned as a list
+        type => 'arrayref',
     }
 
 =head4 Domains
@@ -2084,11 +2180,11 @@ the page (for example send C<Cache-Control: private>).
 
 =head3 EXAMPLE
 
-    my %headers = $l->language_headers(vary => 'Cookie');
+    my %headers = @{$l->language_headers(vary => 'Cookie')};
     print "$_: $headers{$_}\r\n" for sort keys %headers;
 
     # Name the language found by lookup()
-    my @headers = $l->language_headers(content_language => $l->lookup('en'));
+    my $headers = $l->language_headers(content_language => $l->lookup('en'));
 
 =head3 MESSAGES
 
@@ -2102,6 +2198,10 @@ These are warnings. C<language_headers()> does not die.
 
 =cut
 
+# Major premise: No CR or LF goes into a header.
+# Minor premise: Both arguments may come from the visitor.
+# Impossible: A response without Vary: Accept-Language or "*"; an injected
+#	header.
 sub language_headers
 {
 	my ($self, %args) = @_;
@@ -2128,7 +2228,7 @@ sub language_headers
 	}
 	push @headers, 'Vary' => join(', ', @fields);
 
-	return @headers;
+	return \@headers;
 }
 
 # -- _find_language ---------------------------------------------------------
@@ -2138,6 +2238,9 @@ sub language_headers
 # Entry:        $self->{_slanguage} must be undef (guards repeated calls).
 # Exit:         $self->{_slanguage} is set to a language name or 'Unknown'.
 # Side Effects: Populates _rlanguage, _sublanguage, *_code_alpha2 fields.
+# Major premise: Afterwards _slanguage is true: a name or $UNKNOWN.
+# Minor premise: A header, a locale, a lang= value or nothing.
+# Impossible: An IP look-up when dont_use_ip is set.
 sub _find_language
 {
 	my $self = shift;
@@ -2213,6 +2316,9 @@ sub _find_language
 #               the RFC grammar (0 to 1, at most three decimals: "q=abc",
 #               "q=1e309", "q=-1") makes the tag malformed, so it goes too,
 #               rather than let I18N::AcceptLanguage guess and warn.
+# Major premise: q=0 means "not acceptable" (RFC 7231 5.3.1).
+# Minor premise: q may be absent, zero, malformed or good.
+# Impossible: A refused tag being matched.
 sub _acceptable_tags
 {
 	my $header = shift;
@@ -2233,6 +2339,9 @@ sub _acceptable_tags
 # Purpose:      The usual spelling of a language tag (BCP 47 section 2.1.1):
 #               "ZH_hant_tw" is "zh-Hant-TW".
 # Entry:        $tag -- matches $RANGE_RE.
+# Major premise: A tag has one usual spelling.
+# Minor premise: It already matches $RANGE_RE, in any case, with - or _.
+# Impossible: Recasing after a single letter subtag; "en-UK" surviving.
 sub _canonical_tag
 {
 	my @subtags = split(/[-_]/, lc(shift));
@@ -2325,6 +2434,9 @@ sub _sorted_tokens
 #               $sorted -- arrayref from _sorted_tokens.
 # Exit:         ($matched_code, $sublanguage_code) or (undef, undef).
 # Side Effects: Debug logging.
+# Major premise: A regional choice also accepts its base language.
+# Minor premise: Tokens arrive best first.
+# Impossible: A hyphenated base being returned.
 sub _scan_sublanguage_pairs
 {
 	my ($self, $i18n, $sorted) = @_;
@@ -2352,6 +2464,9 @@ sub _scan_sublanguage_pairs
 #               $sorted -- arrayref from _sorted_tokens.
 # Exit:         Matched code string, or undef.
 # Side Effects: Debug logging.
+# Major premise: Pairs were tried before this scan.
+# Minor premise: Tokens arrive best first.
+# Impossible: An xx-yy token being matched here.
 sub _scan_plain_tokens
 {
 	my ($self, $i18n, $sorted) = @_;
@@ -2399,6 +2514,9 @@ sub _resolve_match
 # Entry:        $l -- 2-char code; $requested_sublanguage -- optional; $header.
 # Exit:         1 to signal caller should return, 0 otherwise.
 # Side Effects: Mutates slanguage, rlanguage, slanguage_code_alpha2.
+# Major premise: A match needs a language name.
+# Minor premise: The code may name none.
+# Impossible: Returning 1 with no language name.
 sub _resolve_base_match
 {
 	my ($self, $l, $requested_sublanguage, $header) = @_;
@@ -2641,15 +2759,10 @@ sub _find_language_from_ip
 		}
 
 		if($code) {
+			# No "no match" case: _slanguage was $UNKNOWN on entry and
+			# stays that way if the language is not supported
 			$self->_get_closest($code, $language_code2);
-			unless($self->{_slanguage}) {
-				$self->_warn({
-					warning => "Couldn't determine closest language for $language_name in "
-						. join(', ', @{$self->{_supported}})
-				});
-			} else {
-				$self->_debug("language set to $self->{_slanguage}, code set to $code");
-			}
+			$self->_debug("language set to $self->{_slanguage}, code set to $code");
 		}
 	}
 
@@ -2670,6 +2783,9 @@ sub _find_language_from_ip
 #               entry, set _slanguage and _slanguage_code_alpha2.
 # Entry:        $language_string -- base code e.g. 'en'; $alpha2 -- same or variant.
 # Exit:         Mutates _slanguage and _slanguage_code_alpha2 on match.
+# Major premise: Only a supported base language is chosen.
+# Minor premise: The code is in the list or not.
+# Impossible: Any change when it is not.
 sub _get_closest
 {
 	my ($self, $language_string, $alpha2) = @_;
@@ -2692,6 +2808,10 @@ sub _get_closest
 #               as an object method.
 # Exit:         A validated language string, or undef if nothing available.
 # Side Effects: Caches result in $self->{_what_language} on object calls.
+# Major premise: What it returns is validated and untainted.
+# Minor premise: lang=, then the header, then the first set locale variable.
+# Impossible: A later locale variable being read after one that is set; "_"
+#	or CR or LF in the answer.
 sub _what_language {
 	my ($self, $env) = @_;
 	$env ||= ref($self) ? $self->_env() : \%ENV;	# class call: from new()
@@ -2763,6 +2883,9 @@ sub _what_language {
 #               "fr", "C").
 # Exit:         "en-US", "de-DE", "fr"; undef for a name that is not a
 #               language ("C", "POSIX", "C.UTF-8").
+# Major premise: A locale is not a language tag.
+# Minor premise: language[_territory][.codeset][@modifier].
+# Impossible: A tag for "C" or "POSIX".
 sub _locale_tag
 {
 	my $locale = $_[0];
@@ -2896,6 +3019,11 @@ These are debug messages, sent only to the logger:
 
 =cut
 
+# Major premise: The answer is undef, two lower case letters or $UNKNOWN.
+# Minor premise: Headers, the cache, local databases, the web and Whois, in
+#	that order.
+# Impossible: A look-up for a private or loopback address; a numeric or
+#	malformed code.
 sub country {
 	my $self = shift;
 	local ($@, $!);	# evals and lazy requires below must not leak to the caller
@@ -3139,6 +3267,9 @@ sub country {
 # Entry:        $ip -- validated, untainted IP string.
 # Exit:         Sets $self->{_country} if a provider gave a two-letter code.
 # Side Effects: Network I/O; warns about a failed or junk answer.
+# Major premise: A junk answer must not stop the next source.
+# Minor premise: Each provider answers, fails or answers badly.
+# Impossible: _country being set to anything but two letters.
 sub _resolve_country_via_web
 {
 	my ($self, $ip) = @_;
@@ -3272,6 +3403,9 @@ sub _resolve_country_via_whois
 #               (e.g. "US\r", "GB # United Kingdom").
 # Entry:        $raw -- raw country string from a Whois response.
 # Exit:         Cleaned 2-char country code string.
+# Major premise: Whois adds CRs and comments to good codes.
+# Minor premise: Any string.
+# Impossible: An answer that is not two letters.
 sub _clean_country_code
 {
 	my ($raw) = @_;
@@ -3293,6 +3427,9 @@ sub _clean_country_code
 #               Windows where its Socket6 dependency fails to build).
 # Entry:        $ip -- untainted IPv4 string.
 # Exit:         Returns true if $ip is within the /22 block, false otherwise.
+# Major premise: Only octets of 0 to 255 make an address.
+# Minor premise: Any string.
+# Impossible: A wrapped octet falling inside the subnet.
 sub _in_baidu_subnet
 {
 	my $ip = shift;
@@ -3313,6 +3450,9 @@ sub _in_baidu_subnet
 # Entry:        $ip -- validated, untainted IP string.
 # Exit:         Sets $self->{_country} to 'cn' or 'Unknown'.
 # Side Effects: Optionally loads Net::Subnet; writes info log entry.
+# Major premise: "eu" is not a country.
+# Minor premise: The address is Baidu's or it is not.
+# Impossible: _country staying "eu" or being undef.
 sub _handle_eu_country
 {
 	my ($self, $ip) = @_;
@@ -3340,6 +3480,10 @@ sub _handle_eu_country
 # Entry:        _have_geoip must be GEO_UNKNOWN.
 # Exit:         _have_geoip set to GEO_PRESENT or GEO_ABSENT.
 # Side Effects: Requires Geo::IP; opens GeoIP.dat.
+# Major premise: Each database is looked for once per object.
+# Minor premise: The file or module may be absent or broken.
+# Impossible: GEO_PRESENT without a reader object; the sentinel staying
+#	unknown.
 sub _load_geoip
 {
 	my $self = shift;
@@ -3379,6 +3523,10 @@ sub _load_geoip
 #               GEO_ABSENT.  Warns if a reader is installed but none can open
 #               the file (corrupt or truncated download).
 # Side Effects: Requires the reader modules; opens the .mmdb file.
+# Major premise: Each database is looked for once per object.
+# Minor premise: The file or module may be absent or broken.
+# Impossible: GEO_PRESENT without a reader object; the sentinel staying
+#	unknown.
 sub _load_mmdb
 {
 	my $self = shift;
@@ -3417,6 +3565,9 @@ sub _load_mmdb
 #               location => { time_zone => 'Europe/London' } }), or undef if
 #               there is no database, no record, or the look-up died (an IPv6
 #               address in an IPv4-only database dies in IP::Geolocation::MMDB).
+# Major premise: A database is only an upstream answer.
+# Minor premise: No database, no record, a die or a record.
+# Impossible: Anything but a hash reference or undef.
 sub _mmdb_record
 {
 	my ($self, $ip) = @_;
@@ -3499,6 +3650,9 @@ No arguments. Besides the inputs of L</country>:
 
 =cut
 
+# Major premise: A found country object is remembered.
+# Minor premise: The search may fail.
+# Impossible: A failure being remembered.
 sub locale {
 	my $self = shift;
 	local ($@, $!);	# evals below must not leak to the caller
@@ -3677,6 +3831,9 @@ These are warnings. C<time_zone()> does not die.
 
 =cut
 
+# Major premise: The answer is undef or matches $ZONE_RE.
+# Minor premise: With REMOTE_ADDR ask about it; without, ask this machine.
+# Impossible: A look-up of an invalid address; a die.
 sub time_zone {
 	my $self = shift;
 	local ($@, $!);	# evals, open() and HTTP calls must not leak to the caller
@@ -3855,6 +4012,9 @@ sub _resolve_time_zone_via_web
 # Exit:         0 if it may be asked now.
 # Notes:        CGI runs each request in a new process, so the time is also
 #               kept in the cache.
+# Major premise: No stored time can silence a service for long.
+# Minor premise: The process and the cache may each hold one.
+# Impossible: A wait below 0 or above $BACKOFF_MAX.
 sub _backoff_remaining
 {
 	my ($self, $host) = @_;
@@ -3872,6 +4032,9 @@ sub _backoff_remaining
 # Entry:        $name, $host -- the service
 #               $seconds -- what its headers said, if anything
 # Side Effects: Sets %BACKOFF_UNTIL and a cache entry; warns.
+# Major premise: A back-off lasts 1 to $BACKOFF_MAX seconds.
+# Minor premise: The header may be missing, junk or huge.
+# Impossible: A back-off outside those limits.
 sub _back_off
 {
 	my ($self, $name, $host, $seconds) = @_;
@@ -3896,6 +4059,9 @@ sub _back_off
 #               are read: a symlink to /dev/zero or /dev/urandom, or a huge
 #               file, must not hang the request or exhaust memory.  CORE::
 #               calls bypass autodie, so a failure returns undef, not a die.
+# Major premise: Reading a file cannot hang or exhaust memory.
+# Minor premise: The path may be anything.
+# Impossible: Opening a non-regular file; returning a non-zone.
 sub _read_zone_file
 {
 	my $self = shift;
@@ -3985,6 +4151,10 @@ answer to this method.
 
 =cut
 
+# Major premise: What the visitor asked for outranks what was matched.
+# Minor premise: A given tag, a locale modifier, a requested tag or the
+#	region.
+# Impossible: A negotiation when a tag is given.
 sub script
 {
 	my ($self, $tag) = @_;
@@ -3996,7 +4166,7 @@ sub script
 	return undef unless($code);
 
 	# What the visitor asked for says more than what was matched
-	my ($preferred) = grep { /^\Q$code\E(?:-|\z)/i } $self->lookup_chain();
+	my ($preferred) = grep { /^\Q$code\E(?:-|\z)/i } @{$self->lookup_chain()};
 
 	if($self->{_what_language_from_locale}) {
 		if(my $script = $self->_locale_script($code)) {
@@ -4052,6 +4222,9 @@ C<0>.
 
 =cut
 
+# Major premise: Direction belongs to the script.
+# Minor premise: The script is known or not.
+# Impossible: Anything but 1 or 0.
 sub is_rtl
 {
 	my ($self, $tag) = @_;
@@ -4095,6 +4268,9 @@ C<'ltr'>.
 
 =cut
 
+# Major premise: It is is_rtl() in words.
+# Minor premise: is_rtl() gives 1 or 0.
+# Impossible: Disagreement with is_rtl().
 sub text_direction
 {
 	my ($self, $tag) = @_;
@@ -4106,6 +4282,9 @@ sub text_direction
 #               language and region.
 # Entry:        $tag -- anything; need not have been checked.
 # Exit:         "Latn" and so on, or undef if $tag is not a language tag.
+# Major premise: A named script outranks an implied one.
+# Minor premise: Any value.
+# Impossible: A script for something that is not a language tag.
 sub _tag_script
 {
 	my $tag = shift;
@@ -4128,6 +4307,9 @@ sub _tag_script
 #               ("sr_RS@latin"), which _locale_tag does not keep.
 # Entry:        $code -- the negotiated language.
 # Exit:         "Latn" and so on, or undef.
+# Major premise: Only the locale that gave the language may name the script.
+# Minor premise: The first set variable.
+# Impossible: The modifier of a different language or variable.
 sub _locale_script
 {
 	my ($self, $code) = @_;
@@ -4347,6 +4529,9 @@ my %PLURAL_RULES = (
 	},
 );
 
+# Major premise: The answer is a CLDR category.
+# Minor premise: $n is defined; a language may be unknown or have no rule.
+# Impossible: undef or any other word.
 sub plural_category
 {
 	my ($self, $n) = @_;
@@ -4435,6 +4620,9 @@ These are warnings. C<translation_file()> does not die.
 
 =cut
 
+# Major premise: The path stays in $dir and names a readable file.
+# Minor premise: $dir and $ext come from the caller.
+# Impossible: Traversal, a directory or a device being returned.
 sub translation_file
 {
 	my ($self, $dir, $ext) = @_;
@@ -4485,6 +4673,9 @@ sub translation_file
 #               log lines, NULs, terminal escapes) become \xNN.
 # Entry:        $value -- any scalar; a reference is shown as its type.
 # Exit:         A printable ASCII string.
+# Major premise: A log line cannot be forged.
+# Minor premise: Any scalar.
+# Impossible: A control or non-ASCII character in the answer.
 sub _printable
 {
 	my $value = shift;
@@ -4500,6 +4691,9 @@ sub _printable
 # Entry:        $code -- 2-char ISO 639-1 code; must be defined and non-empty.
 # Exit:         Human-readable language name string, or undef.
 # Side Effects: Reads/writes cache.
+# Major premise: The cache does not change the answer.
+# Minor premise: With or without a cache; hit or miss.
+# Impossible: A name for an empty code; a poisoned name.
 sub _code2language
 {
 	my ($self, $code) = @_;
@@ -4534,6 +4728,9 @@ sub _code2language
 # Purpose:      The English name of the region of a language tag.
 # Entry:        $code -- "gb", "419" or "arg" (any case).
 # Exit:         The name, or undef if the code is not known.
+# Major premise: A region is two letters, three digits or three letters.
+# Minor premise: Each kind has its own table.
+# Impossible: A name for an unknown code.
 sub _region_name
 {
 	my ($self, $code) = @_;
@@ -4554,6 +4751,9 @@ sub _region_name
 # Entry:        $code -- 2-char ISO 3166-1 alpha-2 code (any case).
 # Exit:         Locale::Object::Country object, or undef.
 # Side Effects: None beyond the Locale::Object::Country look-up.
+# Major premise: A missing database is found out once per process.
+# Minor premise: The sentinel is untried, absent or present.
+# Impossible: Another look-up after it is known to be absent.
 sub _code2country
 {
 	my ($self, $code) = @_;
@@ -4590,6 +4790,9 @@ sub _code2country
 #               returns the full ISO official name rather than the short form.
 # Entry:        $code -- 2-char country code (any case).
 # Exit:         Short name string, or undef.
+# Major premise: Common names are preferred to official ones.
+# Minor premise: The override table, then Locale::Codes.
+# Impossible: An official long name for a code in the table.
 sub _country_short_name
 {
 	my ($self, $code) = @_;
@@ -4646,6 +4849,9 @@ sub _code2countryname
 #               @messages -- one or more strings to concatenate.
 # Exit:         void
 # Side Effects: Mutates $self->{messages}; calls logger method if set.
+# Major premise: Messages belong to an object.
+# Minor premise: A class call, no text or some text.
+# Impossible: An empty message being stored or sent.
 sub _log
 {
 	my ($self, $level, @messages) = @_;
@@ -4661,6 +4867,9 @@ sub _log
 	}
 }
 
+# Major premise: Each of these four helpers logs at its own level.
+# Minor premise: They share _log().
+# Impossible: A level other than the one named.
 sub _debug  { my $self = shift; $self->_log('debug',  @_) }
 sub _info   { my $self = shift; $self->_log('info',   @_) }
 sub _notice { my $self = shift; $self->_log('notice', @_) }
@@ -4673,6 +4882,9 @@ sub _trace  { my $self = shift; $self->_log('trace',  @_) }
 #               silently lose the message when no logger is configured.
 # Exit:         void
 # Side Effects: Calls logger->warn() or carp().
+# Major premise: A warning is never lost.
+# Minor premise: There is a logger or there is not.
+# Impossible: Both the logger and carp being told.
 sub _warn
 {
 	my $self = shift;
@@ -4699,6 +4911,9 @@ sub _warn
 #               and goes straight to STDERR, so the caller's handler (a logger,
 #               Test::Warnings, ...) would never see the warning; hence the
 #               explicit call to the previous handler.
+# Major premise: Only the expected warning is hidden.
+# Minor premise: There may be an earlier handler.
+# Impossible: Another warning bypassing that handler.
 sub _warn_filter
 {
 	my $skip = shift;
@@ -4718,6 +4933,9 @@ sub _warn_filter
 # These are installed into the CGI::Lingua symbol table as is_ipv4() etc. when
 # Data::Validate::IP / NetAddr::IP are unavailable (see country()).
 
+# Major premise: It agrees with Data::Validate::IP on what an address is.
+# Minor premise: Any string.
+# Impossible: Octets above 255, leading zeros or non-ASCII digits.
 sub _is_ipv4 {
 	my $ip = shift;
 	# /a: without it \d also matches non-ASCII digits such as U+0661, which
@@ -4732,6 +4950,9 @@ sub _is_ipv4 {
 # Windows that is Winsock's InetPton, which fails for every address until
 # WSAStartup has run, and Perl only runs it when the first socket is made, so
 # a CGI script that has not opened a socket saw no IPv6 address as valid.
+# Major premise: RFC 4291 text has eight groups.
+# Minor premise: "::" stands for one or more, at most once.
+# Impossible: More than eight groups.
 sub _is_ipv6 {
 	my $ip = shift;
 	return unless defined($ip) && $ip =~ /:/;
@@ -4757,6 +4978,9 @@ sub _is_ipv6 {
 	return (scalar(@halves) == 2) ? ($groups < $IPV6_GROUPS) : ($groups == $IPV6_GROUPS);
 }
 
+# Major premise: LAN addresses have no country.
+# Minor premise: A validated IPv4 or IPv6 address.
+# Impossible: A private address being looked up.
 sub _is_private_ip {
 	my $ip = shift;
 	return unless defined($ip);
@@ -4773,6 +4997,9 @@ sub _is_private_ip {
 	return 0;
 }
 
+# Major premise: Loopback addresses have no country.
+# Minor premise: A validated address.
+# Impossible: A loopback address being looked up.
 sub _is_loopback_ip {
 	my $ip = shift;
 	return unless defined($ip);

@@ -29,9 +29,11 @@ Revision history for CGI-Lingua
 	  including UN M.49 areas such as 419
 	- New from_env() constructor for PSGI / Plack: the request comes from a
 	  hash instead of %ENV
-	- New lookup() and lookup_chain() methods: RFC 4647 "lookup" fallback
+	- New lookup() and lookup_chain() methods: RFC 4647 "lookup" fallback.
+	  lookup_chain() returns an array reference
 	- New content_language() and language_headers() methods, for the
-	  Content-Language and Vary: Accept-Language response headers
+	  Content-Language and Vary: Accept-Language response headers.
+	  language_headers() returns an array reference of names and values
 	- New timezone_providers argument to new(), and ip_api_key to use
 	  ip-api.com over HTTPS
 	- time_zone() keeps within the service's request limit, backs off when
