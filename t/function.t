@@ -2655,4 +2655,10 @@ subtest 'q=: language() and lookup_chain() read it the same way' => sub {
 	}
 };
 
+subtest '_is_address: an address, not only the shape of one' => sub {
+	ok(CGI::Lingua::_is_address($_), "'$_'") for('8.8.8.8', '::1', '2001:db8::1', '::ffff:1.2.3.4');
+	ok(!CGI::Lingua::_is_address($_), "'$_' is refused")
+		for('bad', 'deadbeef', '999.999.999.999', '::ffff:999.1.1.1', '08.8.8.8', ':::::');
+};
+
 done_testing();

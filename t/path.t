@@ -673,6 +673,12 @@ subtest '_parse_weight(): no weight, a good one, a bad one' => sub {
 	is_deeply($parse->("fr;q=$_"), ['fr', undef], "P5: q=$_ is malformed") for('', '2', '.5', '1.5', '0.1234', '1 x', '1;q=1');
 };
 
+subtest '_is_address(): IPv4, IPv6, neither' => sub {
+	ok(CGI::Lingua::_is_address('8.8.8.8'), 'P1: IPv4');
+	ok(CGI::Lingua::_is_address('::1'), 'P2: not IPv4, but IPv6');
+	ok(!CGI::Lingua::_is_address('999.999.999.999'), 'P3: neither');
+};
+
 subtest 'Matching: strict, then pairs, then plain tokens' => sub {
 	require I18N::AcceptLanguage;
 	my $match = sub {

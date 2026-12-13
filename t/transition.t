@@ -3,9 +3,9 @@
 # t/transition.t -- enforce the "=head1 STATE DIAGRAM" of CGI::Lingua.
 #
 # Every documented transition is walked, and transitions that are not in the
-# diagram are attempted.  Where the code and the diagram disagree there is a
-# "# TODO: FSM Discrepancy - ..." marker, and the assertion of what the diagram
-# says is in a TODO block, so it reports as soon as either side is fixed.
+# diagram are attempted.  Should the code and the diagram come to
+# disagree, mark it "# TODO: FSM Discrepancy - ..." and put the assertion of
+# what the diagram says in a TODO block, until one side is fixed.
 #
 # The states are private fields (_slanguage, _country, _have_*, _locale,
 # _timezone), so this is a white-box test.
@@ -307,11 +307,6 @@ subtest 'Diagram: the Part 1 method list names every trigger' => sub {
 	for my $method (@listed) {
 		ok($TRIGGER{$method}, "listed method $method() is exercised by this test");
 	}
-
-	# TODO: FSM Discrepancy - preferred_language(), name(), code_alpha2(),
-	# sublanguage_code(), content_language() and language_headers() also leave
-	# LANGUAGE NOT CHECKED, but the diagram does not list them
-	local $TODO = 'FSM Discrepancy: the Part 1 method list is incomplete';
 	my %listed = map { $_ => 1 } @listed;
 	is_deeply([ grep { !$listed{$_} } sort keys %TRIGGER ], [], 'no unlisted triggers');
 };
@@ -383,12 +378,9 @@ subtest 'State: LANGUAGE NOT CHECKED -> Trigger: unsupported header, country lan
 	local $ENV{HTTP_ACCEPT_LANGUAGE} = 'de';
 	my $l = _obj();
 	$l->language();
-
-	# TODO: FSM Discrepancy - with a lone unsupported tag ("de") the country's
-	# official language is not tried: the code looks up the requested language
-	# again and ends UNMATCHED, although "de-DE,de;q=0.9" and "xx" reach MATCHED
-	local $TODO = 'FSM Discrepancy: a lone unsupported tag blocks the country fallback';
-	is(_language_state($l), $STATE{matched}, 'the diagram says MATCHED');
+	is($l->language(), 'French', q{a lone unsupported tag still tries the country});
+	is(_language_state($l), $STATE{matched}, 'state');
+	is($l->requested_language(), 'German', 'what was asked for is kept');
 };
 
 subtest 'State: MATCHED / UNMATCHED -> Trigger: %ENV changes, methods repeated -> State: unchanged (final)' => sub {
@@ -437,19 +429,14 @@ subtest 'State: LANGUAGE NOT CHECKED -> Trigger: rejected or tag-only calls -> S
 	is(_language_state($l), $STATE{not_checked}, 'and moves nothing');
 };
 
-subtest 'State: LANGUAGE NOT CHECKED -> Trigger: lookup_chain() then %ENV changes -> State: reads the new request' => sub {
+subtest 'State: LANGUAGE NOT CHECKED -> Trigger: lookup_chain() then %ENV changes -> State: the request already read' => sub {
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'fr');
 	my $l = _obj();
 	$l->lookup_chain();
 	is(_language_state($l), $STATE{not_checked}, 'lookup_chain() does not move the state');
 
 	$ENV{HTTP_ACCEPT_LANGUAGE} = 'en';
-
-	# TODO: FSM Discrepancy - lookup_chain() (and lookup()) remember the request
-	# in _what_language, so the "first call to any language method" no longer
-	# reads it: an input is fixed while the state is still NOT CHECKED
-	local $TODO = 'FSM Discrepancy: lookup_chain() pins the request';
-	is($l->language(), 'English', 'the request is read at the first language method');
+	is($l->language(), 'French', 'the request is read once');
 };
 
 subtest 'State: LANGUAGE NOT CHECKED -> Trigger: LC_ALL or LC_MESSAGES -> State: MATCHED' => sub {
@@ -470,10 +457,6 @@ subtest 'State: LANGUAGE NOT CHECKED -> Trigger: LC_ALL=C, LANG supported -> Sta
 	my $l = _obj();
 	is($l->language(), 'Unknown', 'the first variable set decides');
 	is(_language_state($l), $STATE{unmatched}, 'state');
-
-	# TODO: FSM Discrepancy - the diagram says LANG is read; the code reads
-	# LC_ALL, then LC_MESSAGES, then LANG
-	local $TODO = 'FSM Discrepancy: the diagram does not name LC_ALL or LC_MESSAGES';
 	ok(_diagram() =~ /\bLC_ALL\b/, 'the diagram names the trigger');
 };
 
@@ -563,10 +546,7 @@ subtest 'State: COUNTRY NOT KNOWN -> Trigger: GEOIP_COUNTRY_CODE or CF header ->
 		is(_country_state($l), $STATE{country}, "$header: state");
 		is_deeply(_sentinels($l), _all($STATE{unknown}), "$header: no module needed");
 
-		# TODO: FSM Discrepancy - the diagram says the value is stored in the
-		# cache on the way to COUNTRY KNOWN; the header paths return first
-		local $TODO = 'FSM Discrepancy: a country from a header is not cached';
-		is($cache->get("CGI::Lingua:country:$CONFIG{ip}"), 'fr', "$header: cached");
+			ok(!defined $cache->get("CGI::Lingua:country:$CONFIG{ip}"), "$header: nothing stored");
 	}
 };
 
@@ -1065,15 +1045,12 @@ subtest 'State: (none) -> Trigger: new() finds a valid cache entry -> State: ALI
 	my @restored = grep { defined $l->{$_} } sort keys %{$CONFIG{restorable}};
 	is_deeply(\@restored, [ sort keys %{$CONFIG{restorable}} ], 'every saved answer');
 
-	# TODO: FSM Discrepancy - the diagram says six answer fields are restored;
-	# there are seven (_sublanguage_code is the one added since)
 	my %number = (six => 6, seven => 7);
 	my ($word) = _diagram() =~ /\(the (\w+) answer/;
-	local $TODO = 'FSM Discrepancy: the diagram miscounts the restored fields';
 	is($number{$word // ''}, scalar(@restored), 'the diagram counts them correctly');
 };
 
-subtest 'State: (none) -> Trigger: valid cache entry and a lang parameter -> State: ALIVE, language restored' => sub {
+subtest 'State: (none) -> Trigger: valid cache entry and a lang parameter -> State: ALIVE, only the country restored' => sub {
 	local %ENV = _request();
 	my $cache = _cache();
 	my %args = (cache => $cache, info => Local::Info->new('fr'));
@@ -1083,11 +1060,8 @@ subtest 'State: (none) -> Trigger: valid cache entry and a lang parameter -> Sta
 
 	my $l = _obj(%args);
 	is(_country_state($l), $STATE{country}, 'the country is restored');
-
-	# TODO: FSM Discrepancy - with a lang parameter new() throws the restored
-	# language away (NOT CHECKED); the diagram has no such branch
-	local $TODO = 'FSM Discrepancy: a lang parameter discards the restored language';
-	is(_language_state($l), $STATE{matched}, 'the language is restored');
+	is(_language_state($l), $STATE{not_checked}, 'the language is negotiated again');
+	is($l->language(), 'French', 'from the lang parameter');
 };
 
 subtest 'State: (none) -> Trigger: new() finds a malformed cache entry -> State: ALIVE, entry removed' => sub {
@@ -1124,24 +1098,22 @@ subtest 'State: ALIVE -> Trigger: $obj->new() -> State: ALIVE copy with the same
 
 	my $fresh = $l->from_env({}, supported => 'en');
 	is(_language_state($fresh), $STATE{not_checked}, 'from_env() on an object is a new one, not a copy');
-
-	# TODO: FSM Discrepancy - a copy with no changes, $obj->new(), dies with
-	# Params::Get's usage message instead of returning an ALIVE copy
-	local $TODO = 'FSM Discrepancy: $obj->new() without arguments croaks';
-	lives_ok { $l->new() } 'a copy needs no arguments';
+	my $same;
+	lives_ok { $same = $l->new() } 'a copy needs no arguments';
+	is_deeply({ %{$same} }, { %{$l} }, 'and keeps everything');
 };
 
 subtest 'State: (none) -> Trigger: new() with private state keys -> State: LANGUAGE NOT CHECKED' => sub {
 	local %ENV = _request();
 	my $l = _obj(_slanguage => 'German', _country => 'de', _timezone => 'x', _have_geoip => 1);
 	is($l->{_have_geoip}, $STATE{unknown}, 'sentinels cannot be forced');
-
-	# TODO: FSM Discrepancy - new() copies unknown arguments into the object, so
-	# a caller (or a config file) can jump straight to MATCHED or COUNTRY KNOWN
-	# with a language that is not in the supported list
-	local $TODO = 'FSM Discrepancy: new() accepts private state keys';
 	is(_language_state($l), $STATE{not_checked}, 'Part 1 cannot be forced');
 	is(_country_state($l), $STATE{no_country}, 'Part 2 cannot be forced');
+	ok(!defined $l->{_timezone}, 'Part 4 cannot be forced');
+
+	my $copy = $l->new(_slanguage => 'German', _country => 'de');
+	is(_language_state($copy), $STATE{not_checked}, 'nor through a copy');
+	is(_country_state($copy), $STATE{no_country}, 'nor its country');
 };
 
 subtest 'State: (none) -> Trigger: new() after an UNMATCHED object -> State: ALIVE, UNMATCHED restored' => sub {
@@ -1177,10 +1149,6 @@ subtest 'State: ALIVE -> Trigger: REMOTE_ADDR not an address -> State: cache not
 	};
 
 	is_deeply($calls->($_), [], 'no look-up or save for a malformed address') for(@{$CONFIG{unshaped_ips}});
-
-	# TODO: FSM Discrepancy - only the shape of REMOTE_ADDR is checked before a
-	# cache key is built, so "bad" or "999.999.999.999" are read and saved
-	local $TODO = 'FSM Discrepancy: the cache is used for some invalid addresses';
 	is_deeply($calls->($_), [], "'$_' does not use the cache") for(@{$CONFIG{shaped_ips}});
 };
 

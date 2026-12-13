@@ -756,7 +756,11 @@ When true, L<I18N::AcceptLanguage> prints debug information.
 =back
 
 If you call C<new()> on an existing object, you get a copy of that object.
-The arguments you give replace the values in the copy.
+The arguments you give, if any, replace the values in the copy.
+
+Arguments whose names start C<_> are ignored, wherever they come from: they
+are the object's own state.
+
 A C<supported> list or a C<logger> given to a copy is treated exactly as one
 given to a new object, with the same messages. For the list:
 
@@ -906,7 +910,8 @@ It warns, and carries on, with:
 sub new
 {
 	my $class = shift;
-	my $params = Params::Get::get_params('supported', @_);
+	# A copy needs no arguments; get_params() would croak without any
+	my $params = (ref($class) && !@_) ? {} : Params::Get::get_params('supported', @_);
 
 	# Handle ::new() misuse
 	if(!defined($class)) {
@@ -925,6 +930,10 @@ sub new
 		$class = __PACKAGE__;
 	} elsif(ref($class)) {
 		# Clone: overlay new params onto existing object state
+		# Premise: keys starting "_" are the object's state.  Conclusion:
+		# a caller may not set them.
+		$params = { map { $_ => $params->{$_} } grep { !/\A_/ } keys %{$params} };
+
 		# A copy's logger is checked, and built from its raw forms, as a
 		# new object's is; first, so that it hears of the other arguments
 		if(defined(my $logger = $params->{'logger'})) {
@@ -1009,7 +1018,10 @@ sub new
 	# environment (as a string)
 	my $timeout = _check_timeout($params->{'timeout'}, $params->{'logger'});
 
-	delete $params->{'_env'};	# only from_env() may set it
+	# Keys starting "_" are the object's state, which no argument, file or
+	# environment variable may set: it would skip every check.  The ones
+	# Object::Configure adds for reloading its files stay.
+	delete @{$params}{grep { /\A_/ && !/\A_config_(?:file|files|sections)\z/ } keys %{$params}};
 
 	my $self = bless {
 		%{$params},
@@ -1381,7 +1393,7 @@ sub _build_cache_key
 	# So the key is built only from checked values, and there is no key (and
 	# so no caching) when the address is not a valid one.
 	my $ip = _untaint_ip($addr);
-	return undef unless defined($ip);
+	return undef unless(defined($ip) && _is_address($ip));
 	my $key = "$ip/";
 
 	# Include the requested language (if determinable) so different
@@ -1418,6 +1430,20 @@ sub _untaint_ip
 	my $raw = shift;
 	return undef unless defined($raw) && !ref($raw);
 	return $raw =~ $IP_SHAPE_RE ? $1 : undef;
+}
+
+# -- _is_address ------------------------------------------------------------
+# Purpose:      Is this an address, not just something shaped like one?
+# Entry:        $ip -- from _untaint_ip().
+# Exit:         True for an IPv4 or IPv6 address.
+# Notes:        The pure-Perl checks, so that no optional module is needed.
+# Major premise: _untaint_ip() passes "bad" and "999.999.999.999".
+# Minor premise: _is_ipv4() and _is_ipv6() check ranges and groups.
+# Impossible: True for either of those.
+sub _is_address
+{
+	my $ip = shift;
+	return _is_ipv4($ip) || _is_ipv6($ip);
 }
 
 # -- _cache_call ----------------------------------------------------------
@@ -2889,6 +2915,13 @@ sub _find_language_from_ip
 			$self->_get_closest($code, $language_code2);
 			$self->_debug("language set to $self->{_slanguage}, code set to $code");
 		}
+
+		# Premise: a lone tag such as "de" leaves the requested language
+		# in _rlanguage, and that was tried above.  Conclusion: the
+		# country's own language has still to be tried.
+		if((($self->{_slanguage} // $UNKNOWN) eq $UNKNOWN) && $language_code2 && ($self->{_rlanguage} ne $language_name)) {
+			$self->_get_closest($language_code2, $language_code2, $language_name);
+		}
 	}
 
 	if(!defined($self->{_slanguage_code_alpha2})) {
@@ -2913,14 +2946,14 @@ sub _find_language_from_ip
 # Impossible: Any change when it is not.
 sub _get_closest
 {
-	my ($self, $language_string, $alpha2) = @_;
+	my ($self, $language_string, $alpha2, $name) = @_;
 
 	# Map each supported entry to its base language code
 	my %base_languages =
 		map { /^(.+)-/ ? ($1 => $_) : ($_ => $_) } @{$self->{_supported}};
 
 	if(exists $base_languages{$language_string}) {
-		$self->{_slanguage}             = $self->{_rlanguage};
+		$self->{_slanguage}             = $name // $self->{_rlanguage};
 		$self->{_slanguage_code_alpha2} = $alpha2;
 	}
 }
@@ -3974,7 +4007,7 @@ sub time_zone {
 		# Untaint before any external use -- kept in sync with country()'s pattern,
 		# including the mixed-notation branch for ::ffff:a.b.c.d addresses.
 		my $ip = _untaint_ip($raw_ip);
-		unless(defined($ip)) {
+		unless(defined($ip) && _is_address($ip)) {
 			$self->_warn({ warning => _printable($raw_ip) . " isn't a valid IP address" });
 			return undef;
 		}
@@ -5745,9 +5778,11 @@ A CGI::Lingua object has several independent parts. Each part starts
 empty and is filled in the first time a method needs it.
 After that, the part does not change (it is remembered).
 
-Part 1: the language (used by language(), sublanguage(),
-language_code_alpha2(), sublanguage_code_alpha2(), requested_language(),
-script(), is_rtl(), text_direction(), plural_category(), translation_file())
+Part 1: the language (used by language(), preferred_language(), name(),
+sublanguage(), language_code_alpha2(), code_alpha2(),
+sublanguage_code_alpha2(), sublanguage_code(), requested_language(),
+script(), is_rtl(), text_direction(), content_language(),
+language_headers(), plural_category(), translation_file())
 
                                   new()
                                     |
@@ -5758,8 +5793,8 @@ script(), is_rtl(), text_direction(), plural_category(), translation_file())
                       +---------------------------+
                                     |
                  first call to any language method:
-                 read the lang param, HTTP_ACCEPT_LANGUAGE or LANG,
-                 and compare it with the supported list
+                 take the request (see below) and compare it
+                 with the supported list
                                     |
                   +-----------------+------------------+
                   |                                    |
@@ -5784,6 +5819,12 @@ script(), is_rtl(), text_direction(), plural_category(), translation_file())
         Both MATCHED and UNMATCHED are final: later calls return the same
         answers, even if %ENV changes.
 
+        The request is the first of: the lang param; HTTP_ACCEPT_LANGUAGE;
+        the first of LC_ALL, LC_MESSAGES and LANG that is set and not
+        empty.  It is read once, by the first method that needs it, which
+        may be lookup() or lookup_chain(); they use it too but leave
+        Part 1 alone.
+
 Part 2: the country (used by country(), locale(), and the language IP path)
 
     +----------------------+   country(): REMOTE_ADDR missing, invalid,
@@ -5793,8 +5834,10 @@ Part 2: the country (used by country(), locale(), and the language IP path)
                |                (returns undef; NOT remembered, so the
                |                 next call tries again)
                | country(): a source gives a valid code
-               | side effects: geo modules loaded, sentinels set,
-               |               value stored in cache (if any)
+               | side effects: geo modules loaded, sentinels set, value
+               |               stored in cache (if any); a code from
+               |               GEOIP_COUNTRY_CODE or HTTP_CF_IPCOUNTRY
+               |               loads and stores nothing
                v
     +----------------------+
     |    COUNTRY KNOWN     |  later calls return the same value
@@ -5828,21 +5871,26 @@ Part 5: the life of the object
       |   no REMOTE_ADDR            |      scope (DESTROY)        if cache and
       |                             |                             REMOTE_ADDR are
       +---- valid cache entry ------+                             set, answers
-      |     found (the six answer   |                             that the cache
+      |     found (the seven answer |                             that the cache
       |     fields restored, each   |                             entry does not
       |     checked; geo sentinels  |                             hold yet are
-      |     reset to UNKNOWN)       |                             added to it
-      |                             |                             (as JSON); the
-      +---- malformed cache entry --+                             others are
-      |     found (removed, warned;                               left alone
+      |     reset to UNKNOWN; with  |                             added to it
+      |     a lang param, only the  |                             (as JSON); the
+      |     country is kept)        |                             others are
+      |                             |                             left alone
+      +---- malformed cache entry --+
+      |     found (removed, warned;
       |     answers worked out again)
       |
       +---- REMOTE_ADDR not a valid address: the cache is not used
       |
       +---- bad arguments ---> croak (no object)
 
-    $obj->new(...) makes a copy in the ALIVE state that keeps all the
-    answers of $obj (all parts keep their current state).
+    $obj->new() or $obj->new(...) makes a copy in the ALIVE state that
+    keeps all the answers of $obj (all parts keep their current state).
+
+    No argument, configuration file or environment variable can set the
+    object's private fields (those starting "_"): they are ignored.
 
 =head1 LICENSE AND COPYRIGHT
 
