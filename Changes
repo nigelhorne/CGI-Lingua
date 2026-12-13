@@ -17,6 +17,9 @@ Revision history for CGI-Lingua
 	  or script counts: Kurdish from Turkey or Syria, or ku-Latn, is now left
 	  to right, and az-IR, az-Arab and pa-PK are right to left.  Both also
 	  accept a language tag
+	[ Documentation ]
+	- The POD of each public method now lists its valid and invalid input
+	  domains, with their limits
 	[ Enhancement ]
 	- New geo_providers argument to new(): choose the web services that
 	  country() asks, including your own
@@ -33,13 +36,21 @@ Revision history for CGI-Lingua
 	  ip-api.com over HTTPS
 	- time_zone() keeps within the service's request limit, backs off when
 	  it is reached, and saves answers in the cache
+	[ Security ]
+	- A REMOTE_ADDR that is not an IP address is escaped in the warning from
+	  country() and time_zone(), so a newline in it cannot forge a log line
 	[ Bug Fixes ]
+	- An HTTP_USER_AGENT ending in a newline is ignored with a warning
+	- plural_category(0) is 'one' in Portuguese, not 'other', except in
+	  European Portuguese (pt-PT)
 	- A cache without get() and set() methods is ignored with a warning;
 	  with Object::Configure 0.27, new() died
 	- A regional entry with a UN M.49 area, such as es-419 or en-029, in the
 	  supported list is now matched; language() was 'Unknown'.
 	  requested_language() names these regions, and three-letter country
 	  codes such as es-ARG
+	[ Tests ]
+	- New t/domain.t: partitions and boundary values of every input
 
 0.88	Sun Nov  8 10:34:04 AM EST 2026
 	[ Incompatible changes ]

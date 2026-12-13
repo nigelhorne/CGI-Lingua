@@ -708,6 +708,34 @@ A string must be 2 to 5 characters long.
         isa  => 'CGI::Lingua',
     }
 
+=head4 Domains
+
+The limits of each argument. Text outside ASCII is never a valid language
+tag, number or key.
+
+    Input               Valid                         Invalid and the result
+    ------------------  ----------------------------  --------------------------------------
+    supported (string)  2 to 5 characters             undef, "", 0: croak "You must give..."
+                                                      1 or 6+: croak "...short code"
+    supported (array)   any number of entries,        other references: croak
+                        including none
+    each entry          2 or 3 letters, then subtags  dropped with a warning
+                        of 2 to 8 letters or digits,
+                        joined by - or _
+    timeout             above 0; at most 5 digits     0, negative, 100000, .0001,
+                        and 3 decimals                1e3: warning, 10 is used
+                        (.001 to 99999.999)
+    ip_api_key          undef, "", or 1 to 128 of     129 or more, anything else:
+                        A-Z a-z 0-9 _ -               croak
+    provider url        http or https, {ip} after     entry dropped with a warning
+                        the host
+    provider field      1 to 4 parts joined by ".",   entry dropped with a warning
+                        each 1 to 64 of A-Z a-z
+                        0-9 _ -
+    info                object with lang() or         croak
+                        AUTOLOAD
+    cache               object with get() and set()   ignored with a warning
+
 =head3 EXAMPLE
 
     # The most common form: a list of supported codes
@@ -1028,6 +1056,13 @@ The other arguments of L</new> may be given too.
         type => 'object',
         isa  => 'CGI::Lingua',
     }
+
+=head4 Domains
+
+    Input          Valid                         Invalid and the result
+    -------------  ----------------------------  ---------------------------------
+    env            a hash reference, even empty  anything else: croak
+    values in env  plain strings                 references and undef are left out
 
 =head3 EXAMPLE
 
@@ -1367,6 +1402,22 @@ It never returns C<undef>.
         min  => 1,
     }
 
+=head4 Domains
+
+No arguments. The request is the input:
+
+    Input                 Valid                      Invalid and the result
+    --------------------  -------------------------  ------------------------------
+    HTTP_ACCEPT_LANGUAGE  1 to 256 of A-Z a-z 0-9    257 or more, other characters:
+                          - , ; = . * space tab      ignored with a warning
+    q value               0 (refused), or up to 1    above 1, negative, 4 decimals:
+                          with at most 3 decimals    the tag is dropped
+    lang parameter        as HTTP_ACCEPT_LANGUAGE;   ignored with a warning
+                          it is used first
+    LC_ALL, LC_MESSAGES,  1 to 256 of A-Z a-z 0-9    ignored with a warning, and no
+    LANG                  _ . - @; C and POSIX name  later variable is read
+                          no language
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'fr,en;q=0.9';
@@ -1418,6 +1469,10 @@ Another name for L</language>. It takes no arguments and returns the same value.
         min  => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =cut
 
 sub preferred_language
@@ -1443,6 +1498,10 @@ L<Locale::Object::Language> object is expected.
         type => 'string',
         min  => 1,
     }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
 
 =cut
 
@@ -1472,6 +1531,10 @@ language is just C<en>, or when no language was found.
         min      => 1,
         optional => 1,
     }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
 
 =head3 EXAMPLE
 
@@ -1513,6 +1576,10 @@ C<supported> list (that is, when L</language> returns C<'Unknown'>).
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'en-gb';
@@ -1549,6 +1616,10 @@ Another name for L</language_code_alpha2>, kept so that old programs still work.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =cut
 
 sub code_alpha2 {
@@ -1577,6 +1648,10 @@ Returns C<undef> when there is no variant.
         max      => 2,
         optional => 1,
     }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
 
 =head3 EXAMPLE
 
@@ -1620,6 +1695,10 @@ Returns C<undef> when there is no variant.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'es-419';
@@ -1661,6 +1740,10 @@ It never returns C<undef>.
         type => 'string',
         min  => 1,
     }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
 
 =head3 EXAMPLE
 
@@ -1717,6 +1800,10 @@ address is not used.
     {
         type => 'arrayref',	# returned as a list
     }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
 
 =head3 EXAMPLE
 
@@ -1794,6 +1881,14 @@ L</language>, it works with tags such as C<zh-Hant> and C<es-419>.
         optional => 1,
     }
 
+=head4 Domains
+
+    Input    Valid                        Invalid and the result
+    -------  ---------------------------  ----------------------
+    default  any value, including "" and  none
+             text outside ASCII; it is
+             returned unchanged
+
 =head3 EXAMPLE
 
     my $l = CGI::Lingua->new(supported => ['en', 'zh-Hant']);
@@ -1838,6 +1933,10 @@ Returns C<undef> when L</language> is C<'Unknown'>.
         type     => 'string',
         optional => 1,
     }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
 
 =head3 EXAMPLE
 
@@ -1901,6 +2000,17 @@ the page (for example send C<Cache-Control: private>).
     {
         type => 'arrayref',	# returned as a list
     }
+
+=head4 Domains
+
+    Input             Valid                         Invalid and the result
+    ----------------  ----------------------------  ------------------------------
+    vary              0 to 1024 of A-Z a-z 0-9      longer, CR, LF, others:
+                      - _ * , space tab             warning; the value is dropped
+    content_language  tags of 1 to 8 letters, then  "" and anything else: warning,
+                      subtags of 1 to 8, separated  no Content-Language
+                      by commas; undef for the
+                      negotiated one
 
 =head3 EXAMPLE
 
@@ -2641,6 +2751,21 @@ which writes it to F</var/lib/GeoIP> on Debian and Ubuntu.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The request is the input:
+
+    Input                Valid                         Invalid and the result
+    -------------------  ----------------------------  ----------------------
+    GEOIP_COUNTRY_CODE,  exactly two of A-Z;           ignored with a warning
+    HTTP_CF_IPCOUNTRY    HTTP_CF_IPCOUNTRY=XX means
+                         "not known"
+    REMOTE_ADDR, public  IPv4 with each part 0 to      undef with a warning
+                         255, IPv6, or ::ffff:a.b.c.d
+    REMOTE_ADDR, local   10/8, 172.16/12,
+                         192.168/16, 127/8, ::1,
+                         fc00::/7: undef, no warning
+
 =head3 EXAMPLE
 
     # Behind Apache mod_geoip: no IP look-up is needed
@@ -2742,7 +2867,7 @@ sub country {
 	# Validate and untaint the IP address before passing to any geo module
 	my $ip = _untaint_ip($raw_ip);
 	unless(defined($ip)) {
-		$self->_warn({ warning => "$raw_ip isn't a valid IP address" });
+		$self->_warn({ warning => _printable($raw_ip) . " isn't a valid IP address" });
 		return undef;
 	}
 
@@ -3270,6 +3395,15 @@ Returns C<undef> when nothing is found.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. Besides the inputs of L</country>:
+
+    Input            Valid                     Invalid and the result
+    ---------------  ------------------------  ----------------------
+    HTTP_USER_AGENT  1 to 512 printable ASCII  ignored with a warning
+                     characters
+
 =head3 EXAMPLE
 
     local $ENV{REMOTE_ADDR} = '8.8.8.8';
@@ -3318,7 +3452,7 @@ sub _find_locale {
 	# as HTTP_ACCEPT_LANGUAGE.  Printable ASCII (0x20-0x7e), bounded length.
 	my $agent;
 	if(defined(my $raw_agent = $env->{'HTTP_USER_AGENT'})) {
-		if($raw_agent =~ /^([\x20-\x7e]{1,$UA_MAX})$/a) {
+		if($raw_agent =~ /^([\x20-\x7e]{1,$UA_MAX})\z/a) {
 			$agent = $1;    # untainted
 		} else {
 			$self->_warn({ warning => 'HTTP_USER_AGENT contains invalid characters or exceeds length limit; ignoring' });
@@ -3422,6 +3556,18 @@ Returns C<undef> when the time zone cannot be found.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. Besides REMOTE_ADDR (as for L</country>, except that private
+addresses are looked up too):
+
+    Input                  Valid                          Invalid and the result
+    ---------------------  -----------------------------  ------------------------
+    zone, from any source  1 to 51 characters: a letter,  undef with a warning
+                           then A-Z a-z 0-9 _ + - /
+    the zone file          its first word, within its     the next source is tried
+                           first 256 bytes
+
 =head3 EXAMPLE
 
     local $ENV{REMOTE_ADDR} = '8.8.8.8';
@@ -3481,7 +3627,7 @@ sub time_zone {
 		# including the mixed-notation branch for ::ffff:a.b.c.d addresses.
 		my $ip = _untaint_ip($raw_ip);
 		unless(defined($ip)) {
-			$self->_warn({ warning => "$raw_ip isn't a valid IP address" });
+			$self->_warn({ warning => _printable($raw_ip) . " isn't a valid IP address" });
 			return undef;
 		}
 
@@ -3746,6 +3892,16 @@ answer to this method.
         optional => 1,
     }
 
+=head4 Domains
+
+    Input  Valid                      Invalid and the result
+    -----  -------------------------  ----------------------
+    tag    a language of 2 or 3       anything else: undef
+           letters, then subtags of
+           1 to 8, joined by - or _;
+           undef for the negotiated
+           language
+
 =head3 EXAMPLE
 
     $l->script('zh-TW');	# Hant
@@ -3811,6 +3967,11 @@ Mandaic, N'Ko, Samaritan, Syriac, Thaana and Yezidi.
         memberof => [0, 1],
     }
 
+=head4 Domains
+
+C<tag> is as for L</script($tag)>. Anything that is not a language tag gives
+C<0>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'ar';
@@ -3849,6 +4010,11 @@ When there is no language, it returns C<'ltr'>.
         type     => 'string',
         memberof => ['ltr', 'rtl'],
     }
+
+=head4 Domains
+
+C<tag> is as for L</script($tag)>. Anything that is not a language tag gives
+C<'ltr'>.
 
 =head3 EXAMPLE
 
@@ -3919,6 +4085,9 @@ Slavic languages (3 or 4 forms), Celtic languages (up to 6 forms), Hebrew,
 Maltese, Romanian, Latvian, Lithuanian and Slovenian.
 Other languages use the English rule: C<'one'> for 1, otherwise C<'other'>.
 
+Portuguese counts 0 and 1 as C<'one'>, as in Brazil.
+When the chosen variant is European Portuguese (C<pt-PT>), only 1 is.
+
 When no language was found, it always returns C<'other'>.
 
 C<$n> should be a whole number that is zero or more.
@@ -3940,6 +4109,16 @@ For full CLDR rules, including fractions, use L<Locale::CLDR>.
         type     => 'string',
         memberof => ['zero', 'one', 'two', 'few', 'many', 'other'],
     }
+
+=head4 Domains
+
+    Input  Valid                         Invalid and the result
+    -----  ----------------------------  ------------------------------
+    $n     0 or more; a fraction is cut  undef: croak
+           to a whole number             negative or not a number:
+                                         outside the contract; Perl may
+                                         warn, and the answer means
+                                         nothing
 
 =head3 EXAMPLE
 
@@ -3967,14 +4146,15 @@ my %PLURAL_RULES = (
 		   my nqo root sah ses sg th to vi wo yo zh)),
 
 	# -- Standard: n == 1 -> 'one', else 'other' ---------------------------
+	# pt_PT is not a language code: plural_category() picks it for pt-PT
 	(map { $_ => sub { int($_[0]) == 1 ? 'one' : 'other' } }
 		qw(af an ast bg bn brx ca cgg da de el en eo es et eu fi
 		   gl gsw gu ha haw hu ia it kcg kk kl lb lg mas ml mn mr
 		   nb nd ne nl nn nyn om or pa pap rm rof rwk saq seh sn so
-		   sq ss ssy st sv sw ta te teo tig tk tl tn ts ur wae xh xog)),
+		   sq ss ssy st sv sw ta te teo tig tk tl tn ts ur wae xh xog pt_PT)),
 
-	# -- French / Portuguese-BR: n <= 1 -> 'one' ----------------------------
-	(map { $_ => sub { int($_[0]) <= 1 ? 'one' : 'other' } } qw(fr pt_BR)),
+	# -- French / Portuguese (except pt-PT): n <= 1 -> 'one' ----------------
+	(map { $_ => sub { int($_[0]) <= 1 ? 'one' : 'other' } } qw(fr pt)),
 
 	# -- Arabic: zero/one/two/few/many/other -------------------------------
 	ar => sub {
@@ -4101,6 +4281,8 @@ sub plural_category
 	my ($self, $n) = @_;
 	Carp::croak('plural_category: $n must be defined') unless defined $n;
 	my $code = $self->language_code_alpha2() // return 'other';
+	# European Portuguese is the one region with its own rule
+	$code = 'pt_PT' if $code eq 'pt' && lc($self->sublanguage_code() // '') eq 'pt';
 	my $rule = $PLURAL_RULES{$code} // sub { int($_[0]) == 1 ? 'one' : 'other' };
 	return $rule->($n);
 }
@@ -4148,6 +4330,17 @@ Control characters in a rejected value are shown as C<\xNN> in the warning.
         type     => 'string',
         optional => 1,
     }
+
+=head4 Domains
+
+    Input  Valid                        Invalid and the result
+    -----  ---------------------------  ----------------------------
+    $dir   non-empty string without     undef: undef
+           ".." or NUL; any encoding    others: undef with a warning
+           the file system takes
+    $ext   one or more of A-Z a-z 0-9   undef with a warning
+           -, with or without one
+           leading dot; undef for json
 
 =head3 EXAMPLE
 
@@ -5107,8 +5300,10 @@ You do not need it to use the module.
     ├───────────────────────────────────────────────────────────────
     │ n? ≠ ⊥
     │ code2' = ⊥ ⇒ result! = other
-    │ code2' ∈ dom PLURAL_RULES ⇒ result! = PLURAL_RULES(code2')(trunc n?)
-    │ code2' ∉ dom PLURAL_RULES ∪ {⊥} ⇒ result! = english(trunc n?)
+    │ code2' = "pt" ∧ subcode2' = "pt" ⇒ result! = english(trunc n?)
+    │ otherwise
+    │   code2' ∈ dom PLURAL_RULES ⇒ result! = PLURAL_RULES(code2')(trunc n?)
+    │   code2' ∉ dom PLURAL_RULES ∪ {⊥} ⇒ result! = english(trunc n?)
     └───────────────────────────────────────────────────────────────
 
     PluralError ≙ [ n? = ⊥ ] ⇒ croak
