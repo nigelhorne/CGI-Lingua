@@ -49,6 +49,7 @@ t/language.t
 t/links.t
 t/locale.t
 t/locales.t
+t/logic.t
 t/logger.t
 t/manifest.t
 t/metrics.t

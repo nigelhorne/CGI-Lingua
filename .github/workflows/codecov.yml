@@ -42,5 +42,11 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
           AUTOMATED_TESTING: 1
         run: |
+          # The reporter has no GitHub Actions support, so it asks git for
+          # the branch and commit.  In a container git refuses a checkout
+          # owned by another user ("unknown service") unless told it is safe:
+          # actions/checkout only says so for its own temporary HOME.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD
           CODECOV_TOKEN=${{ secrets.CODECOV_TOKEN }} cover -test
           CODECOV_TOKEN=${{ secrets.CODECOV_TOKEN }} cover -report codecov
