@@ -243,6 +243,15 @@ Readonly my %RESTORABLE => (
 	_country                 => $COUNTRY_RE,
 );
 
+# The %RESTORABLE fields that are worked out together: DESTROY adds a group to a
+# cache entry as a whole, so that an entry never mixes two negotiations.  The
+# first field of each says whether the group has been worked out.
+Readonly my @LANGUAGE_FIELDS => qw(
+	_slanguage _rlanguage _sublanguage
+	_slanguage_code_alpha2 _sublanguage_code_alpha2 _sublanguage_code
+);
+Readonly my @COUNTRY_FIELDS => qw(_country);
+
 # Package-level sentinel for Locale::Object's SQLite database.  undef = not yet
 # probed; 0 = database absent (Windows installers often omit it); 1 = available.
 # Package-level (not per-object) because the database either exists on the
@@ -511,9 +520,10 @@ Private addresses (such as C<192.168.1.1>) and loopback addresses
 
 Each object remembers its answers, so a second call to the same method is fast.
 If you give a C<cache> to L</new>, answers are also stored in the cache when the
-object is destroyed. An object that worked nothing out stores nothing.
-The next object created for the same IP address, the same
+object is destroyed. The next object created for the same IP address, the same
 requested language and the same C<supported> list starts with those answers.
+An object adds the answers that the cache does not have yet (for example the
+language, where only the country was saved) and does not change the others.
 
 =head1 SUBROUTINES/METHODS
 
@@ -979,12 +989,8 @@ sub new
 			# JSON::PP rather than Storable::thaw: Storable can run code via
 			# STORABLE_thaw hooks in a crafted blob; JSON cannot.  A blob that
 			# is not JSON (e.g. a legacy Storable entry) is quietly rebuilt.
-			my $rc = do { local $@; eval { local $SIG{__DIE__}; JSON::PP::decode_json($frozen) } };
-			if(ref($rc) eq 'HASH') {
-				my @bad = grep {
-					defined($rc->{$_}) && (ref($rc->{$_}) || ($rc->{$_} !~ $RESTORABLE{$_}))
-				} sort keys %RESTORABLE;
-				if(@bad) {
+			if(my $rc = _thaw_state($frozen)) {
+				if(_malformed_fields($rc)) {
 					my $msg = "Discarding malformed cache entry for $key";
 					if(Scalar::Util::blessed($params->{'logger'}) && $params->{'logger'}->can('warn')) {
 						$params->{'logger'}->warn($msg);
@@ -998,9 +1004,7 @@ sub new
 					# A lang= CGI parameter overrides the browser, so the
 					# cached language choice may be stale: work it out again
 					if(_info_lang($info)) {
-						delete @{$self}{qw(_slanguage _rlanguage _sublanguage
-							_slanguage_code_alpha2 _sublanguage_code_alpha2
-							_sublanguage_code)};
+						delete @{$self}{@LANGUAGE_FIELDS};
 					}
 				}
 			}
@@ -1336,6 +1340,34 @@ sub _cache_get_valid
 	return;
 }
 
+# -- _thaw_state -----------------------------------------------------------
+# Purpose:      Decode an object's cache entry, as saved by DESTROY.
+# Entry:        $frozen -- whatever the cache returned.
+# Exit:         A hashref, or undef if it is not a JSON object.
+sub _thaw_state
+{
+	my $frozen = shift;
+
+	return undef unless defined($frozen);
+	local $@;
+	my $rc = eval { local $SIG{__DIE__}; JSON::PP::decode_json($frozen) };
+	return (ref($rc) eq 'HASH') ? $rc : undef;
+}
+
+# -- _malformed_fields -----------------------------------------------------
+# Purpose:      Name the fields of a decoded cache entry that do not have the
+#               shape CGI::Lingua stores.
+# Entry:        $state -- hashref from _thaw_state().
+# Exit:         The names, or the empty list if the entry may be used.
+sub _malformed_fields
+{
+	my $state = shift;
+
+	return grep {
+		defined($state->{$_}) && (ref($state->{$_}) || ($state->{$_} !~ $RESTORABLE{$_}))
+	} sort keys %RESTORABLE;
+}
+
 # Some of the information takes a long time to work out, so cache what we can
 sub DESTROY {
 	# Destructors run at arbitrary points, e.g. while the caller is examining $@
@@ -1361,21 +1393,29 @@ sub DESTROY {
 	);
 	return unless defined($key);	# REMOTE_ADDR is not a valid address
 
-	# An object that worked nothing out has nothing to save: an entry of nulls
-	# would stop later objects for this visitor from saving their answers
-	my %state = map { $_ => $self->{$_} } keys %RESTORABLE;
-	return unless(grep { defined } values %state);
+	# Add what this object worked out to what the entry already holds.  An
+	# earlier object may have saved only the country, say, or nothing at all,
+	# and that must not stop the rest from being saved.  What is there wins;
+	# an entry new() would not accept is replaced.
+	my $old = _thaw_state($self->_cache_call($cache, 'get', $key));
+	$old = {} if(!$old || _malformed_fields($old));
 
-	return if $self->_cache_call($cache, 'get', $key);
+	# Only the fields new() will accept back (see %RESTORABLE): not loggers,
+	# file handles or geo-module objects
+	my %state = map { $_ => $old->{$_} } keys %RESTORABLE;
+	my $added;
+	for my $group (\@LANGUAGE_FIELDS, \@COUNTRY_FIELDS) {
+		my $marker = $group->[0];
+		next if(defined($state{$marker}) || !defined($self->{$marker}));
+		$state{$_} = $self->{$_} for @{$group};
+		$added = 1;
+	}
+	return unless($added);
 
 	$self->_debug("Storing self in cache as $key");
 
-	# Serialise only the computed state -- not loggers, file handles, or
-	# geo-module objects (they are re-initialised on next construction).
 	# JSON::PP is used instead of Storable so that a compromised cache backend
 	# cannot deliver a blob that executes code via STORABLE_thaw hooks.
-	# Only the fields new() will accept back (see %RESTORABLE).  _sublanguage
-	# used to be left out, so sublanguage() was undef after a restore.
 	$self->_cache_call($cache, 'set', $key, JSON::PP::encode_json(\%state), $CACHE_TTL_LONG);
 }
 
@@ -5419,14 +5459,14 @@ Part 5: the life of the object
       |   no cache entry, or        ^      object goes out of     side effect:
       |   no REMOTE_ADDR            |      scope (DESTROY)        if cache and
       |                             |                             REMOTE_ADDR are
-      +---- valid cache entry ------+                             set, there is
-      |     found (the six answer   |                             at least one
-      |     fields restored, each   |                             answer and no
-      |     checked; geo sentinels  |                             entry exists
-      |     reset to UNKNOWN)       |                             yet, the
-      |                             |                             answers are
-      +---- malformed cache entry --+                             saved to the
-      |     found (removed, warned;                               cache as JSON
+      +---- valid cache entry ------+                             set, answers
+      |     found (the six answer   |                             that the cache
+      |     fields restored, each   |                             entry does not
+      |     checked; geo sentinels  |                             hold yet are
+      |     reset to UNKNOWN)       |                             added to it
+      |                             |                             (as JSON); the
+      +---- malformed cache entry --+                             others are
+      |     found (removed, warned;                               left alone
       |     answers worked out again)
       |
       +---- REMOTE_ADDR not a valid address: the cache is not used

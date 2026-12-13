@@ -809,14 +809,63 @@ subtest 'State: ALIVE -> Trigger: DESTROY with cache and REMOTE_ADDR -> State: D
 	is($saved->{_slanguage}, 'French', 'language saved');
 	is($saved->{_country}, 'fr', 'country saved');
 
-	# An existing entry is not replaced
-	my ($key) = _state_keys($cache);
-	my $other = JSON::PP::encode_json({ _country => 'de' });
+};
+
+subtest 'State: ALIVE -> Trigger: DESTROY with a partial entry -> State: DESTROYED (missing answers added)' => sub {
+	local %ENV = _request(GEOIP_COUNTRY_CODE => 'FR');
+	my $cache = _cache();
+
+	{ _obj(cache => $cache)->country() }
+	my $saved = _saved($cache);
+	is($saved->{_country}, 'fr', 'the first object saves the country');
+	ok(!defined $saved->{_slanguage}, 'and no language');
+
 	{
 		my $l = _obj(cache => $cache);
-		$cache->set($key, $other, 'never');
+		is(_country_state($l), $STATE{country}, 'the next one starts with it');
+		$l->language();
 	}
-	is($cache->get($key), $other, 'DESTROY leaves an existing entry');
+	$saved = _saved($cache);
+	is($saved->{_slanguage}, 'French', 'and adds the language');
+	is($saved->{_slanguage_code_alpha2}, 'fr', 'with its code');
+	is($saved->{_country}, 'fr', 'keeping the country');
+};
+
+subtest 'State: ALIVE -> Trigger: DESTROY with other answers cached -> State: DESTROYED (entry kept)' => sub {
+	local %ENV = _request(GEOIP_COUNTRY_CODE => 'FR');
+	my $cache = _cache();
+	{ _obj(cache => $cache)->language() }
+	my ($key) = _state_keys($cache);
+	my $entry = JSON::PP::encode_json({ _slanguage => 'English', _country => 'de' });
+
+	{
+		my $l = _obj(cache => $cache);	# French, from the first object
+		$cache->set($key, $entry, 'never');
+	}
+	is($cache->get($key), $entry, 'what is there wins, and is not rewritten');
+};
+
+subtest 'State: ALIVE -> Trigger: DESTROY with an unusable entry -> State: DESTROYED (entry replaced)' => sub {
+	local %ENV = _request();
+	my $cache = _cache();
+	{ _obj(cache => $cache)->language() }
+	my ($key) = _state_keys($cache);
+
+	for my $junk ('not JSON', JSON::PP::encode_json({ _country => '<script>' }), JSON::PP::encode_json([])) {
+		{
+			my $l = _obj(cache => $cache);
+			$l->language();
+			$cache->set($key, $junk, 'never');	# poisoned after new() read it
+		}
+		my $saved = _saved($cache);
+		is($saved->{_slanguage}, 'French', "replaced: $junk");
+		ok(!defined $saved->{_country}, "nothing kept from: $junk");
+	}
+
+	# An entry of nulls, as 0.88 wrote for an unused object
+	$cache->set($key, JSON::PP::encode_json({ map { $_ => undef } keys %{$CONFIG{restorable}} }), 'never');
+	{ _obj(cache => $cache)->language() }
+	is(_saved($cache)->{_slanguage}, 'French', 'an empty entry is filled');
 };
 
 subtest 'State: ALIVE -> Trigger: DESTROY without cache or usable REMOTE_ADDR -> State: DESTROYED (nothing saved)' => sub {
