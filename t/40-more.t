@@ -65,7 +65,7 @@ is $obj->country, undef, 'Country returns undef for IPv6 loopback';
 
 # Test locale and time_zone methods
 $ENV{REMOTE_ADDR} = '8.8.8.8';
-$obj = CGI::Lingua->new(supported => ['en']);
+$obj = CGI::Lingua->new(supported => ['en'], timezone_providers => ['ip-api.com']);
 SKIP: {
 	skip 'Locale::Object database absent', 1 unless $HAS_DB;
 	isa_ok $obj->locale, 'Locale::Object::Country', 'Locale returns country object';

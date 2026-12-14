@@ -19,7 +19,9 @@ Revision history for CGI-Lingua
 	  accept a language tag
 	- time_zone() now asks https://country.is/ by default, over HTTPS, instead
 	  of ip-api.com over plain HTTP, so that service is now sent the visitor's
-	  IP address.  Pass timezone_providers => ['ip-api.com'] for the old
+	  IP address.  This needs LWP::Protocol::https (see the web_lookups
+	  feature); without it time_zone() returns undef unless a local database
+	  answers.  Pass timezone_providers => ['ip-api.com'] for the old
 	  behaviour; giving ip_api_key still selects ip-api.com
 	- perl Makefile.PL no longer asks a question or looks for a network; use
 	  --online-tests to run the tests that need one

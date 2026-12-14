@@ -243,7 +243,7 @@ Readonly my @KEYED_TZ_PROVIDERS   => ('ip-api.com');
 
 # What ip_api_key turns 'ip-api.com' into: HTTPS, and no request limit
 Readonly my $IP_API_PRO_URL => 'https://pro.ip-api.com/json/{ip}?key=';
-Readonly my $API_KEY_RE     => qr/^[A-Za-z0-9_\-]{1,128}\z/a;
+Readonly my $PRO_KEY_RE     => qr/^[A-Za-z0-9_\-]{1,128}\z/a;
 
 # A caller's own provider: an http(s) URL with {ip} after the host.  Captures
 # the host, which names the provider in messages (the rest may hold an API key).
@@ -1400,7 +1400,7 @@ sub _check_ip_api_key
 	my $key = shift;
 
 	return if(!defined($key) || (!ref($key) && ($key eq '')));
-	Carp::croak('ip_api_key contains invalid characters') if(ref($key) || ($key !~ $API_KEY_RE));
+	Carp::croak('ip_api_key contains invalid characters') if(ref($key) || ($key !~ $PRO_KEY_RE));
 	return;
 }
 

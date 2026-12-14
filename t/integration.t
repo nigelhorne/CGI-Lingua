@@ -921,7 +921,7 @@ sub _child_script {
 # All 2**N subsets of a list.
 sub _subsets {
 	my @items = @_;
-	return map { my $mask = $_; [ grep { $mask & (1 << $_) } 0 .. $#items ] } 0 .. (2 ** @items) - 1;
+	return map { my $mask = $_; [ grep { int($mask / 2**$_) % 2 } 0 .. $#items ] } 0 .. (2 ** @items) - 1;
 }
 
 my $GEOIP_DB = grep { -r } qw(/usr/share/GeoIP/GeoIP.dat /usr/local/share/GeoIP/GeoIP.dat);
