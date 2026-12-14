@@ -1,6 +1,6 @@
 Revision history for CGI-Lingua
 
-0.89
+0.89	Sun Dec 13 09:59:25 PM EST 2026
 	[ Incompatible changes ]
 	- Perl 5.26 or later is now required (was 5.10.1): current releases of
 	  prerequisites such as Object::Configure and Log::Abstraction need it
