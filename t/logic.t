@@ -217,21 +217,16 @@ subtest 'Invariant: it holds when the IP country decides' => sub {
 	table_ok(\@wrong, $seen, @supported * @countries * @headers, 'supported x country x header');
 };
 
-subtest 'Z Discrepancy: a sublanguage implies a two letter subcode' => sub {
+subtest 'Invariant: a sublanguage implies a region code, of any kind' => sub {
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'es-419');
 	my $l = quiet(supported => ['es-419'], dont_use_ip => 1);
 
-	# What does hold: a sublanguage always has a region code of some kind
 	ok(defined($l->sublanguage()), 'there is a sublanguage');
 	is($l->sublanguage_code(), '419', 'and a region code');
-
-	# TODO: Z Discrepancy - the schema says "sublanguage /= undef =>
-	# subcode2 /= undef", but a UN M.49 or alpha-3 region has no subcode2
-	local $TODO = 'Z Discrepancy: the state invariant predates numeric regions';
-	ok(defined($l->sublanguage_code_alpha2()), 'sublanguage => subcode2');
+	ok(!defined($l->sublanguage_code_alpha2()), 'which need not have two letters');
 };
 
-subtest 'Z Discrepancy: no match and a supported official language => that language' => sub {
+subtest 'Rule: no match and a supported official language => that language' => sub {
 	# t = undef and not dont_use_ip and official(country) in supported
 	#	=> slanguage = name(official(country))
 	# official() comes from Locale::Object, whose database some systems lack
@@ -247,9 +242,6 @@ subtest 'Z Discrepancy: no match and a supported official language => that langu
 	}
 	is($got{'de-DE'}, 'English', 'a regional header: the country decides');
 
-	# TODO: Z Discrepancy - a bare two letter header is remembered as the
-	# requested language, and only that is then looked for in the list
-	local $TODO = 'Z Discrepancy: "de" blocks the fallback that "de-DE" gets';
 	is($got{de}, 'English', 'a bare header: the country decides');
 };
 
@@ -697,7 +689,7 @@ subtest 'Truth table: DESTROY writes <=> it adds a group the entry lacks' => sub
 	table_ok(\@wrong, $seen, 16, 'old language x old country x new language x new country');
 };
 
-subtest 'Z Discrepancy: a restored entry obeys the state invariant' => sub {
+subtest 'Invariant: a restored entry obeys it' => sub {
 	# Each field is well formed, but together they contradict invariant 2
 	local %ENV = (REMOTE_ADDR => $CFG{public_ip});
 	my $cache = Logic::Cache->new();
@@ -707,11 +699,7 @@ subtest 'Z Discrepancy: a restored entry obeys the state invariant' => sub {
 	};
 	my $l = quiet(cache => $cache, dont_use_ip => 1);
 
-	is($l->language(), 'Unknown', 'restored as the New schema says: field by field');
-
-	# TODO: Z Discrepancy - New checks fields one at a time, so it can build a
-	# state that the Lingua schema forbids
-	local $TODO = 'Z Discrepancy: no check between fields';
+	is($l->language(), 'Unknown', 'the entry is refused and the answer worked out');
 	is_deeply([ broken_invariants($l) ], [], 'invariants hold');
 	delete $l->{_cache};
 };

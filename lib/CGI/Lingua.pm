@@ -236,7 +236,10 @@ Readonly my %TZ_PROVIDERS => (
 	'ip-api.com' => { url => 'http://ip-api.com/json/{ip}', field => 'timezone', throttle => 60 / 45 },
 	'country.is' => { url => 'https://api.country.is/{ip}?fields=location', field => 'location.time_zone', throttle => 0.1 },
 );
-Readonly my @DEFAULT_TZ_PROVIDERS => ('ip-api.com');
+# HTTPS by default: ip-api.com's free service is plain HTTP only, so it is asked
+# only when named, or with ip_api_key (which makes it HTTPS)
+Readonly my @DEFAULT_TZ_PROVIDERS => ('country.is');
+Readonly my @KEYED_TZ_PROVIDERS   => ('ip-api.com');
 
 # What ip_api_key turns 'ip-api.com' into: HTTPS, and no request limit
 Readonly my $IP_API_PRO_URL => 'https://pro.ip-api.com/json/{ip}?key=';
@@ -296,6 +299,8 @@ our %BACKOFF_UNTIL;
 # The one user agent for time_zone(): LWP::UserAgent::Throttled remembers when
 # it last asked each host, so it must outlive the CGI::Lingua objects
 my $_throttled_ua;
+
+Readonly my $BAD_CACHE_MSG => 'Ignoring cache: it must be an object with get() and set() methods';
 
 Readonly my %RESTORABLE => (
 	_slanguage               => $NAME_RE,
@@ -646,7 +651,8 @@ cache can be shared with, or written by, other programs. A value that does not
 have the shape CGI::Lingua stores (for example C<< gb<script> >> as a country, or
 a hash where a language name should be) is removed and warned about with
 C<"Discarding malformed cache entry for ...">, and the answer is worked out
-again.
+again. So is an entry whose language fields contradict each other, such as a
+language code with the language C<'Unknown'>.
 
 =item * C<config_file> (optional)
 
@@ -682,7 +688,8 @@ answers. Each entry is one of:
 
 =over 4
 
-=item * C<'country.is'>, the built-in client for L<https://country.is/>:
+=item * C<'country.is'>, the built-in client for the service at
+L<https://country.is/>, which is
 free, over HTTPS, with no API key and no quota, but limited to 10 requests
 a second from your server.
 
@@ -714,10 +721,12 @@ member that holds the IANA time zone name. The built-in names are:
 
 =over 4
 
-=item * C<'ip-api.com'> (the default): free for non-commercial use, plain
-HTTP, at most 45 requests a minute. See C<ip_api_key> for HTTPS.
+=item * C<'country.is'> (the default): free, over HTTPS, at most 10 requests a
+second.
 
-=item * C<'country.is'>: free, over HTTPS, at most 10 requests a second.
+=item * C<'ip-api.com'>: free for non-commercial use, plain HTTP, at most 45
+requests a minute. It is asked only if you name it, or give C<ip_api_key>,
+which makes it HTTPS.
 
 =back
 
@@ -728,7 +737,8 @@ B<Privacy:> each service in the list is sent the visitor's IP address.
 
 Your key for the paid service of L<https://ip-api.com/>. C<'ip-api.com'> in
 C<timezone_providers> is then asked over HTTPS (at C<pro.ip-api.com>), with
-no request limit. It may hold letters, digits, C<-> and C<_>.
+no request limit. It may hold letters, digits, C<-> and C<_>. When you give a
+key and no C<timezone_providers>, the list is C<['ip-api.com']>.
 
 =item * C<timeout> (optional, default 10)
 
@@ -756,7 +766,9 @@ When true, L<I18N::AcceptLanguage> prints debug information.
 =back
 
 If you call C<new()> on an existing object, you get a copy of that object.
-The arguments you give, if any, replace the values in the copy.
+The arguments you give, if any, replace the values in the copy. A bad C<info>
+or C<cache> is treated as it is for a new object, except that a copy given a bad
+C<cache> keeps the original's.
 
 Arguments whose names start C<_> are ignored, wherever they come from: they
 are the object's own state.
@@ -879,7 +891,8 @@ It warns, and carries on, with:
     "Cache get failed: ..."
         - the cache died while looking up saved answers
     "Discarding malformed cache entry for ..."
-        - the saved answers were not in the shape CGI::Lingua writes
+        - the saved answers were not in the shape CGI::Lingua writes, or
+          contradicted each other
     "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"
         - an entry of geo_providers cannot be used
     "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"
@@ -901,6 +914,30 @@ It warns, and carries on, with:
 
 =cut
 
+# Major premise: A cache is used only through get() and set().
+# Minor premise: Anything a caller passed as cache.
+# Impossible: True for an object lacking either.
+sub _is_cache
+{
+	my $cache = shift;
+
+	return Scalar::Util::blessed($cache) && $cache->can('get') && $cache->can('set');
+}
+
+# info is asked for lang() on every request.  CGI::Info provides lang() through
+# AUTOLOAD, so can('lang') alone is not enough of a test.
+# Major premise: A usable info object answers lang().
+# Minor premise: None, or anything a caller passed as info.
+# Impossible: Returning for a defined value that cannot be asked.
+sub _check_info
+{
+	my $info = shift;
+
+	return unless(defined($info));
+	return if(Scalar::Util::blessed($info) && ($info->can('lang') || $info->can('AUTOLOAD')));
+	Carp::croak('info must be an object with a lang() method');
+}
+
 # Major premise: An object always holds a checked list of supported
 #	languages.
 # Minor premise: Arguments from the caller, a config file or the
@@ -915,19 +952,14 @@ sub new
 
 	# Handle ::new() misuse
 	if(!defined($class)) {
-		if($params) {
-			# Object::Configure has not run yet, so the logger may still be in
-			# one of its raw forms (arrayref, hashref, file name)
-			my $logger = $params->{'logger'};
-			if(Scalar::Util::blessed($logger) && $logger->can('error')) {
-				$logger->error(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
-			}
-			Carp::croak(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
+		# get_params() has croaked or returned a hash reference.
+		# Object::Configure has not run yet, so the logger may still be in
+		# one of its raw forms (arrayref, hashref, file name)
+		my $logger = $params->{'logger'};
+		if(Scalar::Util::blessed($logger) && $logger->can('error')) {
+			$logger->error(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
 		}
-		# get_params() croaks or returns a hash reference, so the block
-		# above always runs, and always croaks
-		# TODO: Unreachable code detected during path analysis. Investigate for removal.
-		$class = __PACKAGE__;
+		Carp::croak(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
 	} elsif(ref($class)) {
 		# Clone: overlay new params onto existing object state
 		# Premise: keys starting "_" are the object's state.  Conclusion:
@@ -946,6 +978,7 @@ sub new
 		}
 
 		# A copy's list obeys the same invariant as a new object's
+		$params->{'supported'} ||= $params->{'supported_languages'} if($params->{'supported_languages'});
 		if(defined($params->{'supported'})) {
 			$params->{_supported} = _check_supported($params->{'supported'}, $params->{'logger'} || $class->{'logger'});
 		}
@@ -956,8 +989,25 @@ sub new
 			$params->{_timezone_providers} = _check_timezone_providers($params->{'timezone_providers'}, $params->{'logger'} || $class->{'logger'});
 		}
 		_check_ip_api_key($params->{'ip_api_key'});
+		# A key given to a copy that named no services selects ip-api.com
+		if($params->{'ip_api_key'} && !defined($params->{'timezone_providers'}) && !defined($class->{'timezone_providers'})) {
+			$params->{_timezone_providers} = _check_timezone_providers(_keyed_tz_providers($params->{'ip_api_key'}));
+		}
 		if(defined($params->{'timeout'})) {
 			$params->{'timeout'} = _check_timeout($params->{'timeout'}, $params->{'logger'} || $class->{'logger'});
+		}
+		_check_info($params->{'info'});
+		if(defined($params->{'cache'}) && !_is_cache($params->{'cache'})) {
+			_notify($params->{'logger'} || $class->{'logger'}, $BAD_CACHE_MSG);
+			delete $params->{'cache'};	# keep the original's
+		}
+		# Premise: some arguments are held under a private name.
+		# Conclusion: a copy must store them there, or they do nothing.
+		foreach my $name (qw(cache info syslog)) {
+			$params->{"_$name"} = $params->{$name} if(defined($params->{$name}));
+		}
+		foreach my $name (qw(dont_use_ip debug)) {
+			$params->{"_$name"} = $params->{$name} || 0 if(exists($params->{$name}));
 		}
 		return bless { %{$class}, %{$params} }, ref($class);
 	}
@@ -977,7 +1027,7 @@ sub new
 
 	# A cache without get() and set() is no use.  Drop it here: Object::Configure
 	# 0.27 croaks on one, and a caller's mistake must not take down the request.
-	my $bad_cache = defined($params->{'cache'}) && !(Scalar::Util::blessed($params->{'cache'}) && $params->{'cache'}->can('get') && $params->{'cache'}->can('set'));
+	my $bad_cache = defined($params->{'cache'}) && !_is_cache($params->{'cache'});
 	if($bad_cache) {
 		$params = { %{$params} };	# the hash may be the caller's
 		delete $params->{'cache'};
@@ -988,8 +1038,7 @@ sub new
 
 	# Said only now, so that it goes to the logger Object::Configure built
 	if($bad_cache) {
-		my $msg = 'Ignoring cache: it must be an object with get() and set() methods';
-		_notify($params->{'logger'}, $msg);
+		_notify($params->{'logger'}, $BAD_CACHE_MSG);
 	}
 
 	# Normalise supported / supported_languages alias
@@ -1005,14 +1054,10 @@ sub new
 	my $cache = $params->{cache};
 	my $info  = $params->{info};
 
-	# info is asked for lang() on every request.  CGI::Info provides lang()
-	# through AUTOLOAD, so can('lang') alone is not enough of a test.
-	if(defined($info) && !(Scalar::Util::blessed($info) && ($info->can('lang') || $info->can('AUTOLOAD')))) {
-		Carp::croak('info must be an object with a lang() method');
-	}
+	_check_info($info);
 
 	my $geo_providers = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'});
-	my $tz_providers = _check_timezone_providers($params->{'timezone_providers'}, $params->{'logger'});
+	my $tz_providers = _check_timezone_providers($params->{'timezone_providers'} // _keyed_tz_providers($params->{'ip_api_key'}), $params->{'logger'});
 	_check_ip_api_key($params->{'ip_api_key'});
 	# After Object::Configure, which may have set it from a file or the
 	# environment (as a string)
@@ -1335,6 +1380,16 @@ sub _check_timezone_providers
 	return _check_providers('timezone_providers', $wanted, \%TZ_PROVIDERS, \@DEFAULT_TZ_PROVIDERS, $logger);
 }
 
+# Major premise: A caller who has a key for a service means to use it.
+# Minor premise: A key, or none, and no timezone_providers.
+# Impossible: A key that is never sent anywhere.
+sub _keyed_tz_providers
+{
+	my $key = shift;
+
+	return $key ? [ @KEYED_TZ_PROVIDERS ] : undef;
+}
+
 # Croak rather than ignore a bad key: ignoring it would send the visitor's
 # address over plain HTTP when the caller asked for HTTPS
 # Major premise: A caller who gives a key has asked for HTTPS.
@@ -1560,9 +1615,19 @@ sub _malformed_fields
 {
 	my $state = shift;
 
-	return grep {
+	my @bad = grep {
 		defined($state->{$_}) && (ref($state->{$_}) || ($state->{$_} !~ $RESTORABLE{$_}))
 	} sort keys %RESTORABLE;
+	return @bad if(@bad);
+
+	# The language fields are worked out together, so they must agree: no
+	# code without a language that matched, and no region or match without
+	# a code
+	my @codes = grep { defined($state->{$_}) } qw(_slanguage_code_alpha2 _sublanguage_code_alpha2 _sublanguage_code);
+	my $language = $state->{_slanguage} // '';
+	return @codes if($language eq $UNKNOWN);
+	return if(defined($state->{_slanguage_code_alpha2}));
+	return (($language ne '') ? '_slanguage' : (), grep { $_ eq '_sublanguage_code_alpha2' } @codes);
 }
 
 # Some of the information takes a long time to work out, so cache what we can
@@ -1698,6 +1763,11 @@ ignores the value, when one of its inputs is not acceptable:
 It also warns when it changes the deprecated tag C<en-uk> into C<en-gb>:
 
     "Resetting country code to GB for ..."
+
+and when it cannot name the region of the tag that it matched, in which case
+L</sublanguage> is C<'Unknown'>:
+
+    "Can't determine values for ..."
 
 =cut
 
@@ -2047,11 +2117,6 @@ sub requested_language {
 	my $self = $_[0];
 
 	$self->_find_language() unless $self->{_rlanguage};
-	# _find_language() can leave it undef; the API promises a string
-	# (It now sets 'Unknown' before anything else, and every later
-	# assignment is a defined string)
-	# TODO: Unreachable code detected during path analysis. Investigate for removal.
-	$self->{_rlanguage} //= $UNKNOWN;
 	return $self->{_rlanguage};
 }
 
@@ -2750,10 +2815,7 @@ sub _resolve_sublanguage_match
 		# Cache stores "countryname=langcode" (e.g. "United Kingdom=en").
 		# Splitting on = gives the country name as the first field.
 		($language_name) = split(/=/, $from_cache);
-		# A poisoned entry such as "=en" has an empty name; treat it as a miss
-		# ($NAME_CODE_RE has already refused one, so there is none here)
-		# TODO: Unreachable code detected during path analysis. Investigate for removal.
-		undef $language_name unless defined($language_name) && length($language_name);
+		# $NAME_CODE_RE has refused an entry with an empty name, such as "=en"
 	} elsif($_locale_object_db_ok // 1) {
 		# Locale::Object's SQLite database is absent on some Windows
 		# installations; the sentinel avoids repeated failed new() calls.
@@ -2913,7 +2975,7 @@ sub _find_language_from_ip
 			# No "no match" case: _slanguage was $UNKNOWN on entry and
 			# stays that way if the language is not supported
 			$self->_get_closest($code, $language_code2);
-			$self->_debug("language set to $self->{_slanguage}, code set to $code");
+			$self->_debug('language set to ', $self->{_slanguage} // $UNKNOWN, ", code set to $code");
 		}
 
 		# Premise: a lone tag such as "de" leaves the requested language
@@ -3596,9 +3658,10 @@ sub _in_baidu_subnet
 	# malformed address such as 185.10.104.300 inside the subnet
 	return 0 if grep { $_ > 255 } ($1, $2, $3, $4);
 	# pack/unpack avoids signed-integer overflow on 32-bit Perl
+	# Addresses in the same /22 agree once divided by its 1024 addresses
 	my $n   = unpack('N', pack('C4', $1, $2, $3, $4));
 	my $net = unpack('N', pack('C4', 185, 10, 104, 0));
-	return (($n & 0xFFFFFC00) == ($net & 0xFFFFFC00));
+	return int($n / 1024) == int($net / 1024);
 }
 
 # -- _handle_eu_country ----------------------------------------------------
@@ -3904,12 +3967,12 @@ for example C<'Europe/London'> or C<'America/New_York'>.
 When C<REMOTE_ADDR> is set, it uses a MaxMind GeoIP2 or GeoLite2 City database
 (see L</@CGI::Lingua::GEOIP2_MMDB>), then L<Geo::IP>, if a database is installed,
 and otherwise asks the web services in the C<timezone_providers> argument of
-L</new> (by default ip-api.com; this needs L<LWP::UserAgent::Throttled> and
+L</new> (by default country.is; this needs L<LWP::UserAgent::Throttled> and
 L<JSON::Parse>, and L<LWP::Protocol::https> for an C<https> service).
 
 B<Request limits.> Requests to a built-in service are spaced to stay within
 its limit, so a process that looks up several visitors in quick succession
-waits, up to 1.4 seconds for ip-api.com. If a service says that its limit is
+waits, up to 0.1 seconds for country.is and 1.4 seconds for ip-api.com. If a service says that its limit is
 reached (HTTP status 429, or ip-api.com's C<X-Rl: 0>), it is not asked again
 until the time it gives, and never for more than an hour. Give a C<cache> to
 L</new> so that this, and each answer (for an hour), is shared between
@@ -5418,6 +5481,12 @@ are silently rewritten to the embedded C<a.b.c.d> IPv4 address before any
 geo-lookup.  This is correct for country detection purposes but means the raw
 address string is not preserved in cache keys or log messages.
 
+=item * B<Link-local addresses depend on Data::Validate::IP>
+
+When L<Data::Validate::IP> is installed, a link-local address (C<169.254.x.x>
+or C<fe80::/10>) is not treated as private, so L</country> looks it up. Without
+that module it is treated as private, and L</country> returns C<undef> at once.
+
 =item * B<EU country code is irresolvable (with one exception)>
 
 IP addresses that Whois reports as country C<EU> are mapped to C<'Unknown'>
@@ -5500,7 +5569,7 @@ L<http://matrix.cpantesters.org/?dist=CGI-Lingua>
 
 =item * CPAN Testers Dependencies
 
-L<http://deps.cpantesters.org/?module=CGI::Lingua>
+L<https://cpandeps.grinnz.com/?dist=CGI-Lingua>
 
 =back
 
@@ -5531,6 +5600,7 @@ You do not need it to use the module.
     │ rlanguage   : LANGNAME ∪ {Unknown, ⊥}
     │ code2       : LC2 ∪ {⊥}
     │ subcode2    : CC2 ∪ {⊥}
+    │ variety     : (CC2 ∪ CC3 ∪ M49) ∪ {⊥}
     │ sublanguage : CNAME ∪ {⊥}
     │ country     : CC2 ∪ {Unknown, ⊥}
     │ locale      : LOCALE ∪ {⊥}
@@ -5540,9 +5610,9 @@ You do not need it to use the module.
     ├───────────────────────────────────────────────────────────────
     │ slanguage ∉ {Unknown, ⊥} ⇒
     │     code2 ≠ ⊥ ∧ (∃ t : ran supported • base(t) = code2)
-    │ slanguage = Unknown ⇒ code2 = ⊥ ∧ subcode2 = ⊥
+    │ slanguage = Unknown ⇒ code2 = ⊥ ∧ subcode2 = ⊥ ∧ variety = ⊥
     │ subcode2 ≠ ⊥ ⇒ code2 ≠ ⊥
-    │ sublanguage ≠ ⊥ ⇒ subcode2 ≠ ⊥
+    │ sublanguage ≠ ⊥ ⇒ variety ≠ ⊥
     │ (slanguage = ⊥) ⇔ (rlanguage = ⊥)
     └───────────────────────────────────────────────────────────────
 

@@ -167,6 +167,9 @@ The web server sets this from the browser's `Accept-Language` header,
 for example `fr-CA,fr;q=0.9,en;q=0.8`.
 Languages with a higher `q` value are tried first.
 A language with `q=0` means "not acceptable" (RFC 7231) and is never chosen.
+Nor is one whose `q` is not a number from 0 to 1 with at most three decimal
+places, as RFC 7231 requires (`q=2`, `q=.5`, or anything after the number,
+such as a second `q`). The `q` itself may be in either case.
 Some browsers still send the old tag `en-uk`; it is treated as `en-gb`
 (the code for the United Kingdom is `gb`), with a warning.
 - 3. The locale: `LC_ALL`, then `LC_MESSAGES`, then `LANG`.
@@ -211,6 +214,8 @@ Each object remembers its answers, so a second call to the same method is fast.
 If you give a `cache` to ["new"](#new), answers are also stored in the cache when the
 object is destroyed. The next object created for the same IP address, the same
 requested language and the same `supported` list starts with those answers.
+An object adds the answers that the cache does not have yet (for example the
+language, where only the country was saved) and does not change the others.
 
 ## Subroutines/Methods
 
@@ -262,7 +267,8 @@ The arguments are:
     have the shape CGI::Lingua stores (for example `gb<script>` as a country, or
     a hash where a language name should be) is removed and warned about with
     `"Discarding malformed cache entry for ..."`, and the answer is worked out
-    again.
+    again. So is an entry whose language fields contradict each other, such as a
+    language code with the language `'Unknown'`.
 
 - `config_file` (optional)
 
@@ -296,7 +302,8 @@ The arguments are:
     The web services that ["country"](#country) asks, in order, when no local database
     answers. Each entry is one of:
 
-    - `'country.is'`, the built-in client for [https://country.is/](https://country.is/):
+    - `'country.is'`, the built-in client for the service at
+    [https://country.is/](https://country.is/), which is
     free, over HTTPS, with no API key and no quota, but limited to 10 requests
     a second from your server.
     - A hash reference `{ url => ..., field => ... }` for any other
@@ -325,9 +332,11 @@ The arguments are:
     answers. The entries are as for `geo_providers`, with `field` naming the
     member that holds the IANA time zone name. The built-in names are:
 
-    - `'ip-api.com'` (the default): free for non-commercial use, plain
-    HTTP, at most 45 requests a minute. See `ip_api_key` for HTTPS.
-    - `'country.is'`: free, over HTTPS, at most 10 requests a second.
+    - `'country.is'` (the default): free, over HTTPS, at most 10 requests a
+    second.
+    - `'ip-api.com'`: free for non-commercial use, plain HTTP, at most 45
+    requests a minute. It is asked only if you name it, or give `ip_api_key`,
+    which makes it HTTPS.
 
     An empty list means that no web service is asked.
     **Privacy:** each service in the list is sent the visitor's IP address.
@@ -336,7 +345,8 @@ The arguments are:
 
     Your key for the paid service of [https://ip-api.com/](https://ip-api.com/). `'ip-api.com'` in
     `timezone_providers` is then asked over HTTPS (at `pro.ip-api.com`), with
-    no request limit. It may hold letters, digits, `-` and `_`.
+    no request limit. It may hold letters, digits, `-` and `_`. When you give a
+    key and no `timezone_providers`, the list is `['ip-api.com']`.
 
 - `timeout` (optional, default 10)
 
@@ -362,7 +372,22 @@ The arguments are:
     When true, [I18N::AcceptLanguage](https://metacpan.org/pod/I18N%3A%3AAcceptLanguage) prints debug information.
 
 If you call `new()` on an existing object, you get a copy of that object.
-The arguments you give replace the values in the copy.
+The arguments you give, if any, replace the values in the copy. A bad `info`
+or `cache` is treated as it is for a new object, except that a copy given a bad
+`cache` keeps the original's.
+
+Arguments whose names start `_` are ignored, wherever they come from: they
+are the object's own state.
+
+A `supported` list or a `logger` given to a copy is treated exactly as one
+given to a new object, with the same messages. For the list:
+
+```
+Premise 1:  the object relies on C<supported> being a list of language tags.
+Premise 2:  a copy is an object.
+Conclusion: a copy's list must be checked too.
+```
+
 The copy also keeps any answers that the original has already worked out
 (see ["COMMON PITFALLS"](#common-pitfalls)).
 
@@ -398,6 +423,36 @@ A string must be 2 to 5 characters long.
     type => 'object',
     isa  => 'CGI::Lingua',
 }
+```
+
+##### Domains
+
+The limits of each argument. Text outside ASCII is never a valid language
+tag, number or key.
+
+```
+Input               Valid                         Invalid and the result
+------------------  ----------------------------  --------------------------------------
+supported (string)  2 to 5 characters             undef, "", 0: croak "You must give..."
+                                                  1 or 6+: croak "...short code"
+supported (array)   any number of entries,        other references: croak
+                    including none
+each entry          2 or 3 letters, then subtags  dropped with a warning
+                    of 2 to 8 letters or digits,
+                    joined by - or _
+timeout             above 0; at most 5 digits     0, negative, 100000, .0001,
+                    and 3 decimals                1e3: warning, 10 is used
+                    (.001 to 99999.999)
+ip_api_key          undef, "", or 1 to 128 of     129 or more, anything else:
+                    A-Z a-z 0-9 _ -               croak
+provider url        http or https, {ip} after     entry dropped with a warning
+                    the host
+provider field      1 to 4 parts joined by ".",   entry dropped with a warning
+                    each 1 to 64 of A-Z a-z
+                    0-9 _ -
+info                object with lang() or         croak
+                    AUTOLOAD
+cache               object with get() and set()   ignored with a warning
 ```
 
 #### Example
@@ -455,7 +510,8 @@ It warns, and carries on, with:
 "Cache get failed: ..."
     - the cache died while looking up saved answers
 "Discarding malformed cache entry for ..."
-    - the saved answers were not in the shape CGI::Lingua writes
+    - the saved answers were not in the shape CGI::Lingua writes, or
+      contradicted each other
 "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"
     - an entry of geo_providers cannot be used
 "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"
@@ -468,7 +524,8 @@ It warns, and carries on, with:
 
 ```
 1. Read the arguments with Params::Get
-2. If called on an object, return a copy with the new arguments on top
+2. If called on an object, return a copy with the new arguments on top,
+   checking any logger as in step 3 and any supported list as in step 5
 3. If logger is an object, check that it has warn, info and error
 4. Merge in config_file and environment settings with Object::Configure
 5. Check supported (required; string of 2-5 characters, or an arrayref)
@@ -531,6 +588,15 @@ The other arguments of ["new"](#new) may be given too.
 }
 ```
 
+##### Domains
+
+```
+Input          Valid                         Invalid and the result
+-------------  ----------------------------  ---------------------------------
+env            a hash reference, even empty  anything else: croak
+values in env  plain strings                 references and undef are left out
+```
+
 #### Example
 
 ```perl
@@ -582,6 +648,24 @@ It never returns `undef`.
 }
 ```
 
+##### Domains
+
+No arguments. The request is the input:
+
+```
+Input                 Valid                      Invalid and the result
+--------------------  -------------------------  ------------------------------
+HTTP_ACCEPT_LANGUAGE  1 to 256 of A-Z a-z 0-9    257 or more, other characters:
+                      - , ; = . * space tab      ignored with a warning
+q value               0 (refused), or up to 1    above 1, negative, 4 decimals:
+                      with at most 3 decimals    the tag is dropped
+lang parameter        as HTTP_ACCEPT_LANGUAGE;   ignored with a warning
+                      it is used first
+LC_ALL, LC_MESSAGES,  1 to 256 of A-Z a-z 0-9    ignored with a warning, and no
+LANG                  _ . - @; C and POSIX name  later variable is read
+                      no language
+```
+
 #### Example
 
 ```perl
@@ -613,6 +697,13 @@ It also warns when it changes the deprecated tag `en-uk` into `en-gb`:
 "Resetting country code to GB for ..."
 ```
 
+and when it cannot name the region of the tag that it matched, in which case
+["sublanguage"](#sublanguage) is `'Unknown'`:
+
+```
+"Can't determine values for ..."
+```
+
 ### Preferred\_Language
 
 Another name for ["language"](#language). It takes no arguments and returns the same value.
@@ -633,6 +724,10 @@ Another name for ["language"](#language). It takes no arguments and returns the 
     min  => 1,
 }
 ```
+
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
 
 ### Name
 
@@ -655,6 +750,10 @@ Another name for ["language"](#language), so that a CGI::Lingua object can be us
     min  => 1,
 }
 ```
+
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
 
 ### Sublanguage
 
@@ -681,6 +780,10 @@ language is just `en`, or when no language was found.
     optional => 1,
 }
 ```
+
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
 
 #### Example
 
@@ -717,6 +820,10 @@ Returns `undef` when none of the languages that the visitor wants is in your
 }
 ```
 
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
+
 #### Example
 
 ```perl
@@ -748,6 +855,10 @@ Another name for ["language\_code\_alpha2"](#language_code_alpha2), kept so that
 }
 ```
 
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
+
 ### Sublanguage\_Code\_alpha2
 
 Returns the two-letter code of the variant of the chosen language,
@@ -773,6 +884,10 @@ Returns `undef` when there is no variant.
     optional => 1,
 }
 ```
+
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
 
 #### Example
 
@@ -813,6 +928,10 @@ Returns `undef` when there is no variant.
 }
 ```
 
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
+
 #### Example
 
 ```perl
@@ -852,6 +971,10 @@ It never returns `undef`.
 }
 ```
 
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
+
 #### Example
 
 ```perl
@@ -869,8 +992,7 @@ print $l->requested_language();   # "German"
 ### Lookup\_Chain
 
 Returns a reference to an array of the language tags to try for this visitor,
-best first, following the
-"lookup" scheme of RFC 4647 (section 3.4).
+best first, following the "lookup" scheme of RFC 4647 (section 3.4).
 
 The visitor's choices are taken from the same place as for ["language"](#language):
 the `lang` parameter, then `Accept-Language`, then the locale when run on
@@ -883,7 +1005,8 @@ ever shorter forms of itself. For
 ```
 
 Tags are given their usual spelling (`zh-Hant-TW`), `_` becomes `-`, and
-`en-uk` becomes `en-GB`. A tag given `q=0` is left out, as are `*` and
+`en-uk` becomes `en-GB`. A tag given `q=0`, or a `q` that is not valid
+(see ["language"](#language)), is left out, as are `*` and
 anything that is not a language tag. Each tag holds only letters, digits and
 `-`, so it is safe to use in a file name.
 
@@ -905,6 +1028,10 @@ address is not used.
     type => 'arrayref',
 }
 ```
+
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
 
 #### Example
 
@@ -950,6 +1077,16 @@ returns. A visitor asking for `en-GB` gets your `en`, but one asking for
 }
 ```
 
+##### Domains
+
+```
+Input    Valid                        Invalid and the result
+-------  ---------------------------  ----------------------
+default  any value, including "" and  none
+         text outside ASCII; it is
+         returned unchanged
+```
+
 #### Example
 
 ```perl
@@ -982,6 +1119,10 @@ Returns `undef` when ["language"](#language) is `'Unknown'`.
     optional => 1,
 }
 ```
+
+##### Domains
+
+No arguments. The domain is that of the request: see ["language"](#language).
 
 #### Example
 
@@ -1036,6 +1177,19 @@ the page (for example send `Cache-Control: private`).
 {
     type => 'arrayref',
 }
+```
+
+##### Domains
+
+```
+Input             Valid                         Invalid and the result
+----------------  ----------------------------  ------------------------------
+vary              0 to 1024 of A-Z a-z 0-9      longer, CR, LF, others:
+                  - _ * , space tab             warning; the value is dropped
+content_language  tags of 1 to 8 letters, then  "" and anything else: warning,
+                  subtags of 1 to 8, separated  no Content-Language
+                  by commas; undef for the
+                  negotiated one
 ```
 
 #### Example
@@ -1115,6 +1269,23 @@ which writes it to `/var/lib/GeoIP` on Debian and Ubuntu.
     matches  => qr/^(?:[a-z][a-z]|Unknown)$/,
     optional => 1,
 }
+```
+
+##### Domains
+
+No arguments. The request is the input:
+
+```
+Input                Valid                         Invalid and the result
+-------------------  ----------------------------  ----------------------
+GEOIP_COUNTRY_CODE,  exactly two of A-Z;           ignored with a warning
+HTTP_CF_IPCOUNTRY    HTTP_CF_IPCOUNTRY=XX means
+                     "not known"
+REMOTE_ADDR, public  IPv4 with each part 0 to      undef with a warning
+                     255, IPv6, or ::ffff:a.b.c.d
+REMOTE_ADDR, local   10/8, 172.16/12,
+                     192.168/16, 127/8, ::1,
+                     fc00::/7: undef, no warning
 ```
 
 #### Example
@@ -1215,6 +1386,17 @@ Returns `undef` when nothing is found.
 }
 ```
 
+##### Domains
+
+No arguments. Besides the inputs of ["country"](#country):
+
+```
+Input            Valid                     Invalid and the result
+---------------  ------------------------  ----------------------
+HTTP_USER_AGENT  1 to 512 printable ASCII  ignored with a warning
+                 characters
+```
+
 #### Example
 
 ```perl
@@ -1251,12 +1433,12 @@ for example `'Europe/London'` or `'America/New_York'`.
 When `REMOTE_ADDR` is set, it uses a MaxMind GeoIP2 or GeoLite2 City database
 (see ["@CGI::Lingua::GEOIP2\_MMDB"](#cgi-lingua-geoip2_mmdb)), then [Geo::IP](https://metacpan.org/pod/Geo%3A%3AIP), if a database is installed,
 and otherwise asks the web services in the `timezone_providers` argument of
-["new"](#new) (by default ip-api.com; this needs [LWP::UserAgent::Throttled](https://metacpan.org/pod/LWP%3A%3AUserAgent%3A%3AThrottled) and
+["new"](#new) (by default country.is; this needs [LWP::UserAgent::Throttled](https://metacpan.org/pod/LWP%3A%3AUserAgent%3A%3AThrottled) and
 [JSON::Parse](https://metacpan.org/pod/JSON%3A%3AParse), and [LWP::Protocol::https](https://metacpan.org/pod/LWP%3A%3AProtocol%3A%3Ahttps) for an `https` service).
 
 **Request limits.** Requests to a built-in service are spaced to stay within
 its limit, so a process that looks up several visitors in quick succession
-waits, up to 1.4 seconds for ip-api.com. If a service says that its limit is
+waits, up to 0.1 seconds for country.is and 1.4 seconds for ip-api.com. If a service says that its limit is
 reached (HTTP status 429, or ip-api.com's `X-Rl: 0`), it is not asked again
 until the time it gives, and never for more than an hour. Give a `cache` to
 ["new"](#new) so that this, and each answer (for an hour), is shared between
@@ -1283,6 +1465,20 @@ Returns `undef` when the time zone cannot be found.
     matches  => qr/^[A-Za-z][A-Za-z0-9_+\-\/]*$/,
     optional => 1,
 }
+```
+
+##### Domains
+
+No arguments. Besides REMOTE\_ADDR (as for ["country"](#country), except that private
+addresses are looked up too):
+
+```
+Input                  Valid                          Invalid and the result
+---------------------  -----------------------------  ------------------------
+zone, from any source  1 to 51 characters: a letter,  undef with a warning
+                       then A-Z a-z 0-9 _ + - /
+the zone file          its first word, within its     the next source is tried
+                       first 256 bytes
 ```
 
 #### Example
@@ -1376,6 +1572,18 @@ answer to this method.
 }
 ```
 
+##### Domains
+
+```
+Input  Valid                      Invalid and the result
+-----  -------------------------  ----------------------
+tag    a language of 2 or 3       anything else: undef
+       letters, then subtags of
+       1 to 8, joined by - or _;
+       undef for the negotiated
+       language
+```
+
 #### Example
 
 ```perl
@@ -1421,6 +1629,11 @@ Mandaic, N'Ko, Samaritan, Syriac, Thaana and Yezidi.
 }
 ```
 
+##### Domains
+
+`tag` is as for ["script($tag)"](#script-tag). Anything that is not a language tag gives
+`0`.
+
 #### Example
 
 ```perl
@@ -1457,6 +1670,11 @@ When there is no language, it returns `'ltr'`.
 }
 ```
 
+##### Domains
+
+`tag` is as for ["script($tag)"](#script-tag). Anything that is not a language tag gives
+`'ltr'`.
+
 #### Example
 
 ```perl
@@ -1480,6 +1698,9 @@ The rules for about 70 languages are built in, including Arabic (6 forms),
 Slavic languages (3 or 4 forms), Celtic languages (up to 6 forms), Hebrew,
 Maltese, Romanian, Latvian, Lithuanian and Slovenian.
 Other languages use the English rule: `'one'` for 1, otherwise `'other'`.
+
+Portuguese counts 0 and 1 as `'one'`, as in Brazil.
+When the chosen variant is European Portuguese (`pt-PT`), only 1 is.
 
 When no language was found, it always returns `'other'`.
 
@@ -1505,6 +1726,18 @@ For full CLDR rules, including fractions, use [Locale::CLDR](https://metacpan.or
     type     => 'string',
     memberof => ['zero', 'one', 'two', 'few', 'many', 'other'],
 }
+```
+
+##### Domains
+
+```
+Input  Valid                         Invalid and the result
+-----  ----------------------------  ------------------------------
+$n     0 or more; a fraction is cut  undef: croak
+       to a whole number             negative or not a number:
+                                     outside the contract; Perl may
+                                     warn, and the answer means
+                                     nothing
 ```
 
 #### Example
@@ -1565,6 +1798,19 @@ Control characters in a rejected value are shown as `\xNN` in the warning.
     type     => 'string',
     optional => 1,
 }
+```
+
+##### Domains
+
+```
+Input  Valid                        Invalid and the result
+-----  ---------------------------  ----------------------------
+$dir   non-empty string without     undef: undef
+       ".." or NUL; any encoding    others: undef with a warning
+       the file system takes
+$ext   one or more of A-Z a-z 0-9   undef with a warning
+       -, with or without one
+       leading dot; undef for json
 ```
 
 #### Example
@@ -1852,6 +2098,12 @@ installations can, with `local`:
     geo-lookup.  This is correct for country detection purposes but means the raw
     address string is not preserved in cache keys or log messages.
 
+- **Link-local addresses depend on Data::Validate::IP**
+
+    When [Data::Validate::IP](https://metacpan.org/pod/Data%3A%3AValidate%3A%3AIP) is installed, a link-local address (`169.254.x.x`
+    or `fe80::/10`) is not treated as private, so ["country"](#country) looks it up. Without
+    that module it is treated as private, and ["country"](#country) returns `undef` at once.
+
 - **EU country code is irresolvable (with one exception)**
 
     IP addresses that Whois reports as country `EU` are mapped to `'Unknown'`
@@ -1923,7 +2175,7 @@ You can also look for information at:
 
 - CPAN Testers Dependencies
 
-    [http://deps.cpantesters.org/?module=CGI::Lingua](http://deps.cpantesters.org/?module=CGI::Lingua)
+    [https://cpandeps.grinnz.com/?dist=CGI-Lingua](https://cpandeps.grinnz.com/?dist=CGI-Lingua)
 
 ## Formal Specification
 
@@ -1951,6 +2203,7 @@ script : LANGTAG ⇸ SCRIPT   -- named, else likely for language and region
 │ rlanguage   : LANGNAME ∪ {Unknown, ⊥}
 │ code2       : LC2 ∪ {⊥}
 │ subcode2    : CC2 ∪ {⊥}
+│ variety     : (CC2 ∪ CC3 ∪ M49) ∪ {⊥}
 │ sublanguage : CNAME ∪ {⊥}
 │ country     : CC2 ∪ {Unknown, ⊥}
 │ locale      : LOCALE ∪ {⊥}
@@ -1960,9 +2213,9 @@ script : LANGTAG ⇸ SCRIPT   -- named, else likely for language and region
 ├───────────────────────────────────────────────────────────────
 │ slanguage ∉ {Unknown, ⊥} ⇒
 │     code2 ≠ ⊥ ∧ (∃ t : ran supported • base(t) = code2)
-│ slanguage = Unknown ⇒ code2 = ⊥ ∧ subcode2 = ⊥
+│ slanguage = Unknown ⇒ code2 = ⊥ ∧ subcode2 = ⊥ ∧ variety = ⊥
 │ subcode2 ≠ ⊥ ⇒ code2 ≠ ⊥
-│ sublanguage ≠ ⊥ ⇒ subcode2 ≠ ⊥
+│ sublanguage ≠ ⊥ ⇒ variety ≠ ⊥
 │ (slanguage = ⊥) ⇔ (rlanguage = ⊥)
 └───────────────────────────────────────────────────────────────
 
@@ -2192,8 +2445,10 @@ english == λ n : ℕ • (if n = 1 then one else other)
 ├───────────────────────────────────────────────────────────────
 │ n? ≠ ⊥
 │ code2' = ⊥ ⇒ result! = other
-│ code2' ∈ dom PLURAL_RULES ⇒ result! = PLURAL_RULES(code2')(trunc n?)
-│ code2' ∉ dom PLURAL_RULES ∪ {⊥} ⇒ result! = english(trunc n?)
+│ code2' = "pt" ∧ subcode2' = "pt" ⇒ result! = english(trunc n?)
+│ otherwise
+│   code2' ∈ dom PLURAL_RULES ⇒ result! = PLURAL_RULES(code2')(trunc n?)
+│   code2' ∉ dom PLURAL_RULES ∪ {⊥} ⇒ result! = english(trunc n?)
 └───────────────────────────────────────────────────────────────
 
 PluralError ≙ [ n? = ⊥ ] ⇒ croak
@@ -2225,11 +2480,13 @@ A CGI::Lingua object has several independent parts. Each part starts
 empty and is filled in the first time a method needs it.
 After that, the part does not change (it is remembered).
 
-Part 1: the language (used by language(), sublanguage(),
-language\_code\_alpha2(), sublanguage\_code\_alpha2(), requested\_language(),
-script(), is\_rtl(), text\_direction(), plural\_category(), translation\_file())
+Part 1: the language (used by language(), preferred\_language(), name(),
+sublanguage(), language\_code\_alpha2(), code\_alpha2(),
+sublanguage\_code\_alpha2(), sublanguage\_code(), requested\_language(),
+script(), is\_rtl(), text\_direction(), content\_language(),
+language\_headers(), plural\_category(), translation\_file())
 
-```
+```perl
                               new()
                                 |
                                 v
@@ -2239,8 +2496,8 @@ script(), is\_rtl(), text\_direction(), plural\_category(), translation\_file())
                   +---------------------------+
                                 |
              first call to any language method:
-             read the lang param, HTTP_ACCEPT_LANGUAGE or LANG,
-             and compare it with the supported list
+             take the request (see below) and compare it
+             with the supported list
                                 |
               +-----------------+------------------+
               |                                    |
@@ -2264,6 +2521,12 @@ script(), is\_rtl(), text\_direction(), plural\_category(), translation\_file())
 
     Both MATCHED and UNMATCHED are final: later calls return the same
     answers, even if %ENV changes.
+
+    The request is the first of: the lang param; HTTP_ACCEPT_LANGUAGE;
+    the first of LC_ALL, LC_MESSAGES and LANG that is set and not
+    empty.  It is read once, by the first method that needs it, which
+    may be lookup() or lookup_chain(); they use it too but leave
+    Part 1 alone.
 ```
 
 Part 2: the country (used by country(), locale(), and the language IP path)
@@ -2276,8 +2539,10 @@ Part 2: the country (used by country(), locale(), and the language IP path)
            |                (returns undef; NOT remembered, so the
            |                 next call tries again)
            | country(): a source gives a valid code
-           | side effects: geo modules loaded, sentinels set,
-           |               value stored in cache (if any)
+           | side effects: geo modules loaded, sentinels set, value
+           |               stored in cache (if any); a code from
+           |               GEOIP_COUNTRY_CODE or HTTP_CF_IPCOUNTRY
+           |               loads and stores nothing
            v
 +----------------------+
 |    COUNTRY KNOWN     |  later calls return the same value
@@ -2316,12 +2581,14 @@ new() ----------------------> ALIVE ----------------------> DESTROYED
   |   no cache entry, or        ^      object goes out of     side effect:
   |   no REMOTE_ADDR            |      scope (DESTROY)        if cache and
   |                             |                             REMOTE_ADDR are
-  +---- valid cache entry ------+                             set and no entry
-  |     found (the six answer   |                             exists yet, the
-  |     fields restored, each   |                             answers are saved
-  |     checked; geo sentinels  |                             to the cache as
-  |     reset to UNKNOWN)       |                             JSON
-  |                             |
+  +---- valid cache entry ------+                             set, answers
+  |     found (the seven answer |                             that the cache
+  |     fields restored, each   |                             entry does not
+  |     checked; geo sentinels  |                             hold yet are
+  |     reset to UNKNOWN; with  |                             added to it
+  |     a lang param, only the  |                             (as JSON); the
+  |     country is kept)        |                             others are
+  |                             |                             left alone
   +---- malformed cache entry --+
   |     found (removed, warned;
   |     answers worked out again)
@@ -2330,8 +2597,11 @@ new() ----------------------> ALIVE ----------------------> DESTROYED
   |
   +---- bad arguments ---> croak (no object)
 
-$obj->new(...) makes a copy in the ALIVE state that keeps all the
-answers of $obj (all parts keep their current state).
+$obj->new() or $obj->new(...) makes a copy in the ALIVE state that
+keeps all the answers of $obj (all parts keep their current state).
+
+No argument, configuration file or environment variable can set the
+object's private fields (those starting "_"): they are ignored.
 ```
 
 ## License and Copyright

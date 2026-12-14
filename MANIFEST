@@ -1,6 +1,4 @@
-.tachikoma.yml
 Changes
-ignore.txt
 lib/CGI/Lingua.pm
 LICENSE
 Makefile.PL
@@ -8,6 +6,7 @@ MANIFEST
 MANIFEST.SKIP
 README
 README.md
+SECURITY.md
 t/00-compile.t
 t/10-load.t
 t/20-new.t

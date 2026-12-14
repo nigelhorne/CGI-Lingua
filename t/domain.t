@@ -199,7 +199,7 @@ subtest 'new: supported list, entry format' => sub {
 		is_deeply([ _warnings_in($log) ], [], "accepted: $good");
 	}
 	for my $bad ('e', 'abcd', 'english', 'en-a', "en-${longest}a", 'en-', '-en', 'en gb', "en\n", '',
-	    undef, [], {}, $TEXT{umlaut}, $TEXT{emoji}, $TEXT{zalgo}, $TEXT{rtl_override}) {
+		undef, [], {}, $TEXT{umlaut}, $TEXT{emoji}, $TEXT{zalgo}, $TEXT{rtl_override}) {
 		my ($l, $log) = _lingua(supported => [$bad]);
 		ok(_warned($log, qr/^Ignoring '[\x20-\x7e]*' in the supported list: not a language code$/),
 			'rejected: ' . _show($bad));
@@ -221,7 +221,7 @@ subtest 'new: timeout domain' => sub {
 		is_deeply([ _warnings_in($log) ], [], 'accepted: ' . _show($good));
 	}
 	for my $bad (0, '0.000', -1, '.0001', '1.0000', 100000, '1e3', ' 5', "5\n", '', 'ten', [],
-	    $TEXT{arabic_digits}, $TEXT{emoji}) {
+		$TEXT{arabic_digits}, $TEXT{emoji}) {
 		my (undef, $log) = _lingua(timeout => $bad);
 		ok(_warned($log, qr/^Ignoring timeout '[\x20-\x7e]*': not a positive number of seconds; using $LIMIT{timeout_default}$/),
 			'rejected: ' . _show($bad));
@@ -248,23 +248,23 @@ subtest 'new: geo_providers and timezone_providers domain' => sub {
 
 	for my $arg (qw(geo_providers timezone_providers)) {
 		for my $good ([], 'country.is', ['country.is'],
-		    [{ url => $url, field => 'f' }],
-		    [{ url => $url, field => $part }],
-		    [{ url => $url, field => $deepest }],
-		    [{ url => 'http://[::1]:8080/?a={ip}', field => 'f' }]) {
+			[{ url => $url, field => 'f' }],
+			[{ url => $url, field => $part }],
+			[{ url => $url, field => $deepest }],
+			[{ url => 'http://[::1]:8080/?a={ip}', field => 'f' }]) {
 			my (undef, $log) = _lingua($arg => $good);
 			is_deeply([ _warnings_in($log) ], [], "$arg accepted");
 		}
 		for my $bad ('nowhere', '', undef, 42, $TEXT{emoji},
-		    { url => $url },
-		    { field => 'f' },
-		    { url => 'ftp://example.com/{ip}', field => 'f' },
-		    { url => 'https://example.com/', field => 'f' },
-		    { url => 'https://{ip}/', field => 'f' },
-		    { url => "https://$TEXT{umlaut}.example/{ip}", field => 'f' },
-		    { url => $url, field => "${part}f" },
-		    { url => $url, field => "$deepest.a" },
-		    { url => $url, field => '' }) {
+			{ url => $url },
+			{ field => 'f' },
+			{ url => 'ftp://example.com/{ip}', field => 'f' },
+			{ url => 'https://example.com/', field => 'f' },
+			{ url => 'https://{ip}/', field => 'f' },
+			{ url => "https://$TEXT{umlaut}.example/{ip}", field => 'f' },
+			{ url => $url, field => "${part}f" },
+			{ url => $url, field => "$deepest.a" },
+			{ url => $url, field => '' }) {
 			my (undef, $log) = _lingua($arg => [$bad]);
 			ok(_warned($log, qr/^Ignoring .+ in $arg: not a known provider or a \{ url, field \} hash$/),
 				"$arg entry rejected: " . _show(ref($bad) ? join(' ', %{$bad}) : $bad));
@@ -375,7 +375,7 @@ subtest 'locale variables: domain' => sub {
 
 	for my $var (qw(LC_ALL LC_MESSAGES LANG)) {
 		for my $case (['fr', 'French'], ['fr_FR.UTF-8', 'French'], [$at_max, 'French'],
-		    ['C', 'Unknown'], ['POSIX', 'Unknown']) {
+			['C', 'Unknown'], ['POSIX', 'Unknown']) {
 			local %ENV = ($var => $case->[0]);
 			my ($l, $log) = _lingua();
 			is($l->language(), $case->[1], "$var=" . _show($case->[0]));
@@ -447,8 +447,8 @@ subtest 'REMOTE_ADDR: range boundaries' => sub {
 
 subtest 'REMOTE_ADDR: malformed addresses' => sub {
 	for my $bad ('256.1.1.1', '1.1.1.256', '1.2.3', '1.2.3.4.5', '999.999.999.999',
-	    '::ffff:999.999.999.999', '1:2:3:4:5:6:7:8:9', 'gggg::1', ':', 'localhost', '',
-	    ' 8.8.8.8', '8.8.8.8 ', @TEXT{qw(umlaut emoji arabic_digits)}) {
+		'::ffff:999.999.999.999', '1:2:3:4:5:6:7:8:9', 'gggg::1', ':', 'localhost', '',
+		' 8.8.8.8', '8.8.8.8 ', @TEXT{qw(umlaut emoji arabic_digits)}) {
 		local %ENV = (REMOTE_ADDR => _bytes($bad));
 		my ($l, $log) = _lingua();
 		is($l->country(), undef, 'rejected: ' . _show($bad));
@@ -521,7 +521,7 @@ subtest 'language_headers: content_language domain' => sub {
 		is_deeply([ _warnings_in($log) ], [], 'no warning');
 	}
 	for my $bad ('', "${part}a", "en-${part}a", 'en_GB', 'en,', "en\r\nSet-Cookie: x", ['en'],
-	    @TEXT{qw(umlaut emoji zalgo rtl_override)}) {
+		@TEXT{qw(umlaut emoji zalgo rtl_override)}) {
 		my ($l, $log) = _lingua();
 		my %h = @{$l->language_headers(content_language => $bad)};
 		ok(!exists($h{'Content-Language'}), 'rejected: ' . _show($bad));
@@ -537,7 +537,7 @@ subtest 'language_headers: vary domain' => sub {
 	my $max = $LIMIT{vary_max};
 
 	for my $case (['', 'Accept-Language'], ['*', '*'], ['Cookie', 'Cookie, Accept-Language'],
-	    ['accept-language', 'accept-language'], ['a' x $max, ('a' x $max) . ', Accept-Language']) {
+		['accept-language', 'accept-language'], ['a' x $max, ('a' x $max) . ', Accept-Language']) {
 		my ($l, $log) = _lingua();
 		my %h = @{$l->language_headers(vary => $case->[0])};
 		is($h{Vary}, $case->[1], 'accepted: ' . _show($case->[0]));
@@ -567,7 +567,7 @@ subtest 'script, is_rtl, text_direction: tag domain' => sub {
 		is($l->text_direction($tag), $valid{$tag} eq 'Arab' ? 'rtl' : 'ltr', "text_direction($tag)");
 	}
 	for my $bad ('', 'a', 'abcd', "en-${part}a", 'en-', "ar\n", '*', ['ar'],
-	    @TEXT{qw(umlaut emoji zalgo rtl_override)}) {
+		@TEXT{qw(umlaut emoji zalgo rtl_override)}) {
 		is($l->script($bad), undef, 'not a tag: ' . _show($bad));
 		is($l->is_rtl($bad), 0, 'is_rtl is 0');
 		is($l->text_direction($bad), 'ltr', 'text_direction is ltr');
@@ -690,7 +690,7 @@ subtest 'translation_file: $ext domain, with the language variants' => sub {
 	is_deeply([ _warnings_in($log) ], [], 'no warning');
 
 	for my $bad ('', '.', '..json', 'js on', "json\n", 'a/b', 'a_b', ['json'],
-	    @TEXT{qw(umlaut emoji zalgo rtl_override)}) {
+		@TEXT{qw(umlaut emoji zalgo rtl_override)}) {
 		@{$log} = ();
 		is($l->translation_file($dir, $bad), undef, 'unsafe: ' . _show($bad));
 		ok(_warned($log, qr/^translation_file: unsafe extension '[\x20-\x7e]*' rejected$/), 'warned');
@@ -710,14 +710,14 @@ subtest 'time_zone: zone file domain' => sub {
 	Test::Mockingbird::mock('DateTime::TimeZone::Local', 'TimeZone', sub { die "no zone\n" }) if($has_dtz);
 
 	for my $case (['U', 'U'], ['Z' x $max, 'Z' x $max], ['Etc/GMT+8', 'Etc/GMT+8'],
-	    [" \nUTC\n", 'UTC'], ['Europe/London extra', 'Europe/London'],
-	    [(' ' x ($read - 3)) . 'UTC', 'UTC']) {
+		[" \nUTC\n", 'UTC'], ['Europe/London extra', 'Europe/London'],
+		[(' ' x ($read - 3)) . 'UTC', 'UTC']) {
 		_write($file, $case->[0]);
 		my ($l) = _lingua();
 		is($l->time_zone(), $case->[1], 'zone from ' . _show($case->[0]));
 	}
 	for my $bad ('', ' ', 'Z' x ($max + 1), '1UTC', '/etc', '<x>', (' ' x $read) . 'UTC',
-	    @TEXT{qw(umlaut emoji zalgo rtl_override)}) {
+		@TEXT{qw(umlaut emoji zalgo rtl_override)}) {
 		_write($file, _bytes($bad));
 		my ($l, $log) = _lingua();
 		is($l->time_zone(), undef, 'rejected: ' . _show($bad));

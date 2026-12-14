@@ -1015,7 +1015,7 @@ subtest 'time_zone: web service JSON path' => sub {
 		skip 'JSON::Parse not installed', 1 unless $HAS_JSON;
 
 		local %ENV = (REMOTE_ADDR => $IP_PUBLIC);
-		my $l = _obj([$LANG_EN]);
+		my $l = _obj([$LANG_EN], timezone_providers => ['ip-api.com']);
 		$l->{_have_geoip} = $GEO_ABSENT;
 		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
 			_tz_answer(sub { '{"timezone":"America/New_York"}' }));

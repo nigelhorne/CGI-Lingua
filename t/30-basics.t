@@ -101,6 +101,7 @@ subtest 'Time Zone' => sub {
 	my $lingua = CGI::Lingua->new(
 		supported => ['en'],
 		cache => $cache,
+		timezone_providers => ['ip-api.com'],
 	);
 
 	is($lingua->time_zone(), 'America/New_York', 'Time zone from ip-api.com');

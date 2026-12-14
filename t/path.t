@@ -131,6 +131,10 @@ sub warnings_from(&)
 # Kept now: subtests empty %ENV
 my @COVER = grep { /^-MDevel::Cover\b/ } split(/\s+/, $ENV{HARNESS_PERL_SWITCHES} // '');
 
+# Kept now too: without these Windows cannot start a child at all
+my %SYSTEM = map { $_ => $ENV{$_} } grep { defined $ENV{$_} }
+	qw(PATH PATHEXT SystemRoot SystemDrive ComSpec windir TEMP TMP);
+
 # Run $script in a fresh perl, with coverage if the parent has it
 sub child
 {
@@ -144,6 +148,7 @@ sub child
 	my @switches = @COVER;
 	push @switches, '-MTest::Without::Module=' . join(',', @hidden) if @hidden;
 
+	local @ENV{keys %SYSTEM} = values %SYSTEM;
 	local $ENV{PERL5LIB} = join($^O eq 'MSWin32' ? ';' : ':', grep { !ref } @INC);
 	my $command = join(' ', map { qq{"$_"} } $^X, @switches, $fh->filename());
 	$command = "ulimit -n $options->{ulimit}; $command" if $options->{ulimit};
@@ -1524,7 +1529,7 @@ subtest '_resolve_time_zone_via_web(): the loop over providers' => sub {
 	my $ask = sub {
 		my (%case) = @_;
 		%CGI::Lingua::BACKOFF_UNTIL = %{ $case{backoff} || {} };
-		my ($l, $spy) = obj(%{ $case{args} || {} });
+		my ($l, $spy) = obj(timezone_providers => ['ip-api.com'], %{ $case{args} || {} });
 		delete $l->{_timezone};
 		my @replies = @{ $case{replies} || [] };
 		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'get', $case{get} || sub { shift @replies });

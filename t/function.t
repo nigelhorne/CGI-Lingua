@@ -2056,7 +2056,7 @@ subtest 'locale: GEOIP_COUNTRY_CODE with a trailing newline is not used' => sub 
 subtest 'time_zone: hostile ip-api.com answer is discarded' => sub {
 	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSONP;
 	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
-	my ($l, $spy) = _spied_obj();
+	my ($l, $spy) = _spied_obj(timezone_providers => ['ip-api.com']);
 	$l->{_have_geoip} = $GEO_ABSENT;	# force the web-service path
 	{
 		local $SIG{__WARN__} = sub { };
@@ -2276,7 +2276,7 @@ subtest '_load_geoip: database present but Geo::IP missing' => sub {
 sub _tz_obj {
 	my ($code, %args) = @_;
 	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { $code->($_[1]->uri()->as_string()) });
-	my ($l, $spy) = _spied_obj(%args);
+	my ($l, $spy) = _spied_obj(timezone_providers => ['ip-api.com'], %args);
 	$l->{_have_mmdb} = $l->{_have_geoip} = $GEO_ABSENT;
 	return ($l, $spy);
 }
@@ -2626,7 +2626,7 @@ subtest '_parse_weight: the qvalue grammar of RFC 7231, exactly' => sub {
 	for my $good (qw(0 1 0. 1. 0.5 0.999 1.0 1.000 0.000)) {
 		is((CGI::Lingua::_parse_weight("en;q=$good"))[1], $good + 0, "q=$good");
 	}
-	for my $bad (qw(2 01 1.001 0.0001 .5 -1 +1 1e0 abc 0x1 1,0)) {
+	for my $bad (qw(2 01 1.001 0.0001 .5 -1 +1 1e0 abc 0x1), '1,0') {
 		is((CGI::Lingua::_parse_weight("en;q=$bad"))[1], undef, "q=$bad");
 	}
 	is_deeply([ CGI::Lingua::_parse_weight('en;level=1') ], [ 'en;level=1', 1 ], 'another parameter is not a weight');
@@ -2659,6 +2659,66 @@ subtest '_is_address: an address, not only the shape of one' => sub {
 	ok(CGI::Lingua::_is_address($_), "'$_'") for('8.8.8.8', '::1', '2001:db8::1', '::ffff:1.2.3.4');
 	ok(!CGI::Lingua::_is_address($_), "'$_' is refused")
 		for('bad', 'deadbeef', '999.999.999.999', '::ffff:999.1.1.1', '08.8.8.8', ':::::');
+};
+
+subtest '_is_cache: get() and set() are both needed' => sub {
+	ok(CGI::Lingua::_is_cache(CHI->new(driver => 'Memory', global => 0)), 'a CHI cache');
+	ok(!CGI::Lingua::_is_cache($_), 'refused') for(undef, 'x', {}, bless({}, 'Function::NotACache'));
+};
+
+subtest '_check_info: none, or an object with lang()' => sub {
+	lives_ok { CGI::Lingua::_check_info(undef) } 'none';
+	throws_ok { CGI::Lingua::_check_info($_) } qr/^info must be an object with a lang\(\) method/, 'refused'
+		for('x', {}, bless({}, 'Function::NoLang'));
+};
+
+subtest '_keyed_tz_providers: a key selects ip-api.com' => sub {
+	is_deeply(CGI::Lingua::_keyed_tz_providers('k'), ['ip-api.com'], 'with a key');
+	is(CGI::Lingua::_keyed_tz_providers($_), undef, 'without') for(undef, '');
+};
+
+subtest 'time_zone: the default service is HTTPS; a key selects ip-api.com' => sub {
+	my $names = sub { my $l = shift; return [ map { $_->{url} =~ m{^(https?://[^/]+)} } @{$l->{_timezone_providers}} ] };
+	my $plain = CGI::Lingua->new(supported => ['en']);
+	is_deeply($names->($plain), ['https://api.country.is'], 'the default');
+	is_deeply($names->(CGI::Lingua->new(supported => ['en'], ip_api_key => 'k')), ['http://ip-api.com'],
+		'with a key; asked at pro.ip-api.com');
+	is_deeply($names->($plain->new(ip_api_key => 'k')), ['http://ip-api.com'], 'a key given to a copy');
+	my $chosen = CGI::Lingua->new(supported => ['en'], timezone_providers => ['country.is'], ip_api_key => 'k');
+	is_deeply($names->($chosen), ['https://api.country.is'], 'a chosen list is kept');
+	is_deeply($names->($chosen->new(ip_api_key => 'j')), ['https://api.country.is'], 'and by its copy');
+};
+
+subtest 'new: a copy honours every argument' => sub {
+	my @log;
+	my $old = CHI->new(driver => 'Memory', global => 0);
+	my $new = CHI->new(driver => 'Memory', global => 0);
+	my $info = bless {}, 'Function::Info';
+	{ no warnings 'once'; *Function::Info::lang = sub { return }; }
+	my $l = CGI::Lingua->new(supported => ['en'], cache => $old, dont_use_ip => 1);
+	my $copy = $l->new(cache => $new, info => $info, syslog => 1, debug => 1, dont_use_ip => 0);
+	is($copy->{_cache}, $new, 'cache');
+	is($copy->{_info}, $info, 'info');
+	is($copy->{_syslog}, 1, 'syslog');
+	is($copy->{_debug}, 1, 'debug');
+	is($copy->{_dont_use_ip}, 0, 'dont_use_ip can be turned off');
+	is($l->{_cache}, $old, 'the original is left alone');
+	is($copy->new()->{_debug}, 1, 'a copy of the copy keeps them');
+	is_deeply($l->new(supported_languages => ['fr'])->{_supported}, ['fr'], 'supported_languages');
+	is($l->new(cache => 'junk', logger => \@log)->{_cache}, $old, 'a bad cache: the original stays');
+	ok((grep { $_->{message} =~ /^Ignoring cache: / } @log), 'and is reported');
+	throws_ok { $l->new(info => 'x') } qr/^info must be an object/, 'a bad info croaks';
+};
+
+subtest '_malformed_fields: the language fields must agree' => sub {
+	my $bad = sub { return [ CGI::Lingua::_malformed_fields({@_}) ] };
+	is_deeply($bad->(_slanguage => 'English', _slanguage_code_alpha2 => 'en'), [], 'a match');
+	is_deeply($bad->(_slanguage => 'Unknown', _rlanguage => 'German'), [], 'no match');
+	is_deeply($bad->(_country => 'gb'), [], 'a country alone');
+	is_deeply($bad->(_slanguage => 'Unknown', _slanguage_code_alpha2 => 'en'), ['_slanguage_code_alpha2'], 'Unknown with a code');
+	is_deeply($bad->(_slanguage => 'Unknown', _sublanguage_code => '419'), ['_sublanguage_code'], 'Unknown with a region');
+	is_deeply($bad->(_slanguage => 'English'), ['_slanguage'], 'a match with no code');
+	is_deeply($bad->(_sublanguage_code_alpha2 => 'gb'), ['_sublanguage_code_alpha2'], 'a region with no code');
 };
 
 done_testing();

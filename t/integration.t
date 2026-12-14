@@ -991,6 +991,7 @@ subtest 'optional matrix: time_zone() over every LWP::UserAgent::Throttled / JSO
 			probe     => \@mods,
 			canned    => { zone => $CFG{zone_web} },
 			supported => ['en'],
+			args      => { timezone_providers => ['ip-api.com'] },
 			runs      => [ { env => { REMOTE_ADDR => $CFG{ip_public} }, calls => ['time_zone'] } ],
 		});
 		my $label = @hidden ? 'without ' . join(', ', @hidden) : 'with everything';
@@ -1358,7 +1359,7 @@ subtest 'sabotage: ip-api.com timeout, garbage and hostile answers' => sub {
 	for my $case (@cases) {
 		my ($why, $get, $re) = @{$case};
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
-		my $l = _spied_obj(supported => ['en']);
+		my $l = _spied_obj(supported => ['en'], timezone_providers => ['ip-api.com']);
 		$l->{_have_geoip} = 0;
 		{
 			local $SIG{__WARN__} = sub { };

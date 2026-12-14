@@ -633,7 +633,7 @@ subtest 'time_zone: ip-api.com JSON parsed when no REMOTE_ADDR validation passes
 		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
 			_tz_answer(sub { '{"timezone":"America/Los_Angeles"}' }));
 
-		my $l = _obj([$LANG{EN}]);
+		my $l = _obj([$LANG{EN}], timezone_providers => ['ip-api.com']);
 		$l->{_have_geoip} = $GEO_ABSENT;
 
 		my $tz = $l->time_zone();

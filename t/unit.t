@@ -105,6 +105,7 @@ my %LEDGER = map { $_ => 1 } (
 	'language: warn "LC_MESSAGES contains invalid characters; ignoring"',
 	'language: warn "LANG contains invalid characters; ignoring"',
 	'language: warn "Resetting country code to GB for ..."',
+	q{language: warn "Can't determine values for ..."},
 	q{country: warn "Can't open ... with Geo::IP; not using it"},
 	q{country: warn "Can't open ... with IP::Geolocation::MMDB or MaxMind::DB::Reader; not using it"},
 	'new: warn "Discarding malformed cache entry for ..."',
@@ -239,7 +240,7 @@ Readonly my $TZ_CHILD => <<'CHILD';
 use CGI::Lingua;
 $SIG{__WARN__} = sub { print "WARN: $_[0]" };
 local $ENV{REMOTE_ADDR} = '8.8.8.8';
-my $l = CGI::Lingua->new(supported => ['en']);
+my $l = CGI::Lingua->new(supported => ['en'], timezone_providers => ['ip-api.com']);
 $l->{logger} = undef;
 $l->{_have_geoip} = 0;
 print 'RESULT: ', (defined($l->time_zone()) ? 'defined' : 'undef'), "\n";
@@ -893,7 +894,7 @@ subtest 'time_zone: ip-api JSON response parsed into timezone string' => sub {
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
 		_tz_answer(sub { '{"timezone":"Europe/London"}' }));
-	my $l = _obj([$LANG{EN}]);
+	my $l = _obj([$LANG{EN}], timezone_providers => ['ip-api.com']);
 	$l->{_have_geoip} = 0;    # GEO_ABSENT - force the ip-api.com branch
 	my $tz = $l->time_zone();
 	returns_ok($tz, { type => 'string' }, 'time_zone() returns a string');
@@ -1284,7 +1285,7 @@ subtest 'ledger time_zone: answers from ip-api.com' => sub {
 	for my $case (@cases) {
 		my ($body, $re, $key) = @{$case};
 		_mock_get($body);
-		my ($l, $spy) = _spied(['en']);
+		my ($l, $spy) = _spied(['en'], timezone_providers => ['ip-api.com']);
 		$l->{_have_geoip} = 0;	# use the web service, not a local GeoIP.dat
 		my $tz = $l->time_zone();
 		if(defined $re) {
@@ -1356,7 +1357,7 @@ subtest 'ledger time_zone: the request limit is reached' => sub {
 	local %CGI::Lingua::BACKOFF_UNTIL;
 	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
 		sub { HTTP::Response->new(429, 'Too Many Requests', [ 'X-Ttl' => 45 ]) });
-	my ($l, $spy) = _spied(['en']);
+	my ($l, $spy) = _spied(['en'], timezone_providers => ['ip-api.com']);
 	$l->{_have_geoip} = 0;
 	ok(!defined($l->time_zone()), 'undef');
 	ok($spy->logged('warn', qr/^ip-api\.com rate limit reached; not asking it for 45 seconds$/), 'exact warning');
@@ -1737,7 +1738,7 @@ subtest 'ledger upstream outages: country.is and ip-api.com time out' => sub {
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { die "500 read timeout\n" });
 		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { die "500 read timeout\n" });
 	}
-	my ($l, $spy) = _spied(['en']);
+	my ($l, $spy) = _spied(['en'], timezone_providers => ['ip-api.com']);
 	_web_only($l);
 	my $cc;
 	lives_ok { $cc = $l->country() } 'country() survives the timeout';
@@ -1832,6 +1833,15 @@ subtest 'ledger language: deprecated en-uk becomes en-gb' => sub {
 	is($l->sublanguage_code_alpha2(), 'gb', 'variant code is gb, not uk');
 	ok($spy->logged('warn', qr/^Resetting country code to GB for en-uk$/), 'exact warning');
 	_hit('language: warn "Resetting country code to GB for ..."');
+};
+
+subtest 'ledger language: a region with no name' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-zz');
+	my ($l, $spy) = _spied(['en-zz'], dont_use_ip => 1);
+	is($l->language(), 'English', 'the language is still found');
+	is($l->sublanguage(), 'Unknown', 'but not the region');
+	ok($spy->logged('warn', qr/^Can't determine values for en-zz$/), 'exact warning');
+	_hit(q{language: warn "Can't determine values for ..."});
 };
 
 subtest 'ledger country: unreadable GeoIP.dat is skipped' => sub {

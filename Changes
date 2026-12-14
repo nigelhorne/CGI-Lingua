@@ -17,10 +17,17 @@ Revision history for CGI-Lingua
 	  or script counts: Kurdish from Turkey or Syria, or ku-Latn, is now left
 	  to right, and az-IR, az-Arab and pa-PK are right to left.  Both also
 	  accept a language tag
+	- time_zone() now asks https://country.is/ by default, over HTTPS, instead
+	  of ip-api.com over plain HTTP, so that service is now sent the visitor's
+	  IP address.  Pass timezone_providers => ['ip-api.com'] for the old
+	  behaviour; giving ip_api_key still selects ip-api.com
+	- perl Makefile.PL no longer asks a question or looks for a network; use
+	  --online-tests to run the tests that need one
 	[ Documentation ]
 	- The POD of each public method now lists its valid and invalid input
 	  domains, with their limits
 	- The STATE DIAGRAM now matches what the module does
+	- New SECURITY.md: how to report a vulnerability
 	[ Enhancement ]
 	- A request answered from the cache does less work: the entry is
 	  decoded once, not twice, and by JSON::MaybeXS, now a prerequisite, which
@@ -48,6 +55,7 @@ Revision history for CGI-Lingua
 	- Arguments whose names start "_" are ignored: they are the object's own
 	  state, and could be used to set answers that were never checked, from a
 	  configuration file or an environment variable too
+	- A cache entry whose fields contradict each other is discarded
 	[ Bug Fixes ]
 	- "q=" is now read one way everywhere: lookup() and lookup_chain() were
 	  empty for headers that language() accepted, such as "fr;Q=0.5" and
@@ -86,6 +94,8 @@ Revision history for CGI-Lingua
 	- A visitor asking only for a language you do not have, as in "de", is
 	  now offered the language of their country, as "de;q=0.9" already was
 	- $object->new() without arguments returns a copy; it croaked
+	- A copy made with $object->new() now takes cache, info, syslog, debug,
+	  dont_use_ip and supported_languages; they were ignored
 	- A REMOTE_ADDR such as "999.999.999.999" is no longer used as a cache
 	  key, nor sent to the time zone services
 	[ Tests ]
